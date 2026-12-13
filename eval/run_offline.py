@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 import time
 
 import duckdb
 import yaml
 
-from common import GOLD, Timer, lat, mentions_amount, write
+from common import GOLD, RESULTS, Timer, lat, mentions_amount, write
 from hpf import config, tools
 from hpf.agent import fallback
 from hpf.codes.search import get_code_search
@@ -236,19 +237,27 @@ def eval_estimates() -> dict:
     return {"estimates": len(ms), "with_result": ok, "latency": lat(ms)}
 
 
+SECTIONS = ("prices", "codes", "retrieval", "plan_terms", "estimates")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--only", choices=SECTIONS, action="append",
+                    help="run only these sections and merge them into an existing offline.json")
     args = ap.parse_args()
-    t0 = time.time()
-    res = {"embedder": get_embedder().name, "reranker": get_retriever().reranker.name}
-    for name, fn in (("prices", eval_prices), ("codes", eval_codes),
-                     ("retrieval", lambda: eval_retrieval(args.quick)), ("plan_terms", eval_plan_terms),
-                     ("estimates", eval_estimates)):
+    fns = {"prices": eval_prices, "codes": eval_codes, "retrieval": lambda: eval_retrieval(args.quick),
+           "plan_terms": eval_plan_terms, "estimates": eval_estimates}
+    path = RESULTS / "offline.json"
+    res = json.loads(path.read_text()) if args.only and path.exists() else {}
+    res.update({"embedder": get_embedder().name, "reranker": get_retriever().reranker.name})
+    runtimes = res.setdefault("section_runtime_s", {})
+    for name in args.only or SECTIONS:
         t = time.time()
-        res[name] = fn()
-        print(f"{name}: done in {time.time() - t:.1f}s")
-    res["runtime_s"] = round(time.time() - t0, 1)
+        res[name] = fns[name]()
+        runtimes[name] = round(time.time() - t, 1)
+        print(f"{name}: done in {runtimes[name]}s", flush=True)
+    res["runtime_s"] = round(sum(runtimes.values()), 1)
     p = write("offline.json", res)
     print(p.read_text()[:4000])
     return 0

@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      HF_HOME: ~/.cache/huggingface
+      HF_HOME: /home/runner/.cache/huggingface
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -41,8 +42,14 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Build plan index (bge-small-en-v1.5)
         run: python scripts/build_index.py
-      - name: Offline evaluation (prices, code search, retrieval, plan terms, latency)
-        run: python eval/run_offline.py
+      - name: "Offline evaluation: prices vs SQL"
+        run: python eval/run_offline.py --only prices
+      - name: "Offline evaluation: code search"
+        run: python eval/run_offline.py --only codes
+      - name: "Offline evaluation: plan retrieval (BM25, vector, hybrid, rerank)"
+        run: python eval/run_offline.py --only retrieval
+      - name: "Offline evaluation: plan terms and estimates"
+        run: python eval/run_offline.py --only plan_terms --only estimates
       - name: Agent evaluation (LLM + RAGAS)
         if: github.event.inputs.agent != 'false'
         env:
