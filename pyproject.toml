@@ -1,0 +1,24 @@
+[project]
+name = "hospital-price-finder"
+version = "0.1.0"
+description = "Compare Dallas hospital prices and estimate out-of-pocket cost from public CMS price files and plan documents."
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "MIT" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["pgvector: needs a Postgres database with pgvector (DATABASE_URL)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "scripts", "eval", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008", "B905"]

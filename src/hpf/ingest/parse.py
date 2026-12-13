@@ -23,8 +23,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from .normalize import (canonical_code, canonical_code_type, canonical_payer, code_variants,
-                        to_float)
+from .normalize import canonical_code, canonical_code_type, canonical_payer, code_variants, to_float
 
 log = logging.getLogger(__name__)
 
@@ -206,7 +205,7 @@ def parse_csv(path: Path, hospital_id: str, matcher: CodeMatcher, source_name: s
                 groups.setdefault((parts[1], parts[2]), {})["estimated_amount"] = i
         frames = []
         for (payer, plan), g in groups.items():
-            def gc(k):
+            def gc(k, g=g):
                 return df[f"c{g[k]}"] if k in g else None
             f = base.assign(
                 payer_raw=payer, plan_raw=plan,

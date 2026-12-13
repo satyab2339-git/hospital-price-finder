@@ -1,10 +1,40 @@
 import json
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+# Tests run offline: hashing embedder, and a private copy of the committed data so nothing in
+# data/ is modified. Set before any hpf module is imported.
+os.environ.setdefault("HPF_EMBEDDER", "hash")
+_TMP = Path(tempfile.mkdtemp(prefix="hpf-test-"))
+os.environ.setdefault("HPF_DATA_DIR", str(_TMP))
+os.environ.setdefault("HPF_LIMIT_FILE", str(_TMP / "usage.json"))
+for k in ("GROQ_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+    os.environ.pop(k, None)
+if (ROOT / "data" / "prices.parquet").exists():
+    shutil.copy(ROOT / "data" / "prices.parquet", _TMP / "prices.parquet")
+if (ROOT / "data" / "plans").exists():
+    shutil.copytree(ROOT / "data" / "plans", _TMP / "plans", dirs_exist_ok=True)
+
+HAS_DATA = (_TMP / "prices.parquet").exists() and (_TMP / "plans").exists()
+needs_data = pytest.mark.skipif(not HAS_DATA, reason="committed data/ not present")
+
+
+@pytest.fixture(scope="session")
+def index_built() -> Path:
+    if not HAS_DATA:
+        pytest.skip("committed data/ not present")
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "build_index.py")], check=True, env=os.environ.copy(),
+                   capture_output=True)
+    return _TMP / "index"
 
 META1 = 'hospital_name,last_updated_on,version,hospital_location,hospital_address,license_number|TX,"To the best of its knowledge and belief, the hospital has included all applicable standard charge information"\n'
 META2 = 'Test Hospital,2026-07-01,2.2.0,Test Hospital,"1 Main St, Dallas, TX",123,true\n'

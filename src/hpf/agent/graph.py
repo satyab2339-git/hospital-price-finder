@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
@@ -167,7 +168,9 @@ async def mcp_tools_session():
 
     @asynccontextmanager
     async def _cm():
-        env = {k: v for k, v in os.environ.items()}
+        env = dict(os.environ)
+        src = str(Path(__file__).resolve().parents[2])  # make `hpf` importable in the server process
+        env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         client = MultiServerMCPClient({"hpf": {"command": sys.executable, "args": ["-m", "hpf.mcp_server"],
                                                "transport": "stdio", "env": env}})
         async with client.session("hpf") as session:

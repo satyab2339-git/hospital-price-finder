@@ -56,6 +56,7 @@ class PgVectorStore:
 
     def search(self, qvec: np.ndarray, k: int, plan_id: str | None = None) -> list[tuple[int, float]]:
         with self.psycopg.connect(self.dsn) as c:
+            c.execute("SET hnsw.ef_search = 200")  # plan filter is applied after the HNSW scan
             rows = c.execute(
                 f"SELECT idx, 1 - (embedding <=> %s::vector) FROM {self.table} "
                 "WHERE (%s::text IS NULL OR plan_id = %s) ORDER BY embedding <=> %s::vector LIMIT %s",

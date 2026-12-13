@@ -13,7 +13,7 @@ import json
 import logging
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -38,7 +38,7 @@ def main() -> int:
     matcher = CodeMatcher(config.catalog_codes())
     out_dir = config.DATA_DIR / "hospitals"
     out_dir.mkdir(parents=True, exist_ok=True)
-    report = {"generated_at": datetime.now(timezone.utc).isoformat(), "hospitals": []}
+    report = {"generated_at": datetime.now(UTC).isoformat(), "hospitals": []}
     for h in config.hospitals():
         if args.only and h["id"] not in args.only:
             continue

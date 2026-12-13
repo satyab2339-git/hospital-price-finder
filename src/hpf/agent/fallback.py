@@ -73,7 +73,7 @@ def answer(question: str, plan_id: str | None = None) -> dict:
             t = est["plan_terms"]
             lines.append(f"\nOn {plan['name']} at {est['allowed_amount']['hospital_name']}, you would pay about "
                          f"${est['estimate']['patient_pays']:,.2f} of the ${est['allowed_amount']['amount']:,.2f} "
-                         f"negotiated rate, if none of your deductible is met yet. "
+                         f"{plan['payer']} negotiated rate, if none of your deductible is met yet. "
                          f"Plan terms: {t.get('cost_share_summary')}, deductible ${t['deductible'] or 0:,.0f} "
                          f"({t['service_cite']}; {t['deductible_cite']}).")
     lines.append("\nThese are facility prices; doctor fees may be billed separately.")

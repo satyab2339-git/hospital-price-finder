@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 DAILY_LIMIT = int(os.environ.get("HPF_DAILY_LIMIT", "200"))
@@ -21,7 +21,7 @@ class DailyLimiter:
         self._lock = threading.Lock()
 
     def _load(self) -> dict:
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = datetime.now(UTC).date().isoformat()
         try:
             s = json.loads(self.path.read_text())
         except Exception:

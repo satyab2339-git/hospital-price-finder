@@ -1,0 +1,35 @@
+:root { --ink:#1d2530; --muted:#5b6676; --line:#dde2e8; --bg:#f6f7f9; --card:#fff; --accent:#0b6e4f; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+header { padding:20px 24px 8px; max-width:1200px; margin:auto; }
+h1 { margin:0; font-size:24px; }
+.sub { margin:4px 0 0; color:var(--muted); max-width:800px; }
+main { display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; padding:16px 24px; max-width:1200px; margin:auto; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+.controls { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+select, input { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+label { color:var(--muted); font-size:13px; display:flex; flex-direction:column; gap:3px; }
+.quota { color:var(--muted); font-size:13px; }
+.log { height:440px; overflow:auto; margin:12px 0; display:flex; flex-direction:column; gap:10px; }
+.msg { padding:9px 12px; border-radius:9px; max-width:92%; white-space:pre-wrap; }
+.msg.user { align-self:flex-end; background:var(--accent); color:#fff; }
+.msg.bot { align-self:flex-start; background:#eef2f5; }
+.msg .cites { margin-top:6px; font-size:12px; color:var(--muted); }
+.msg .mode { font-size:11px; color:var(--muted); margin-top:4px; }
+form { display:flex; gap:8px; }
+form input { flex:1; }
+button { font:inherit; padding:7px 14px; border:0; border-radius:7px; background:var(--accent); color:#fff; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.chips button { background:#e7efeb; color:var(--accent); font-size:13px; padding:4px 10px; }
+h2 { font-size:17px; margin:0 0 10px; }
+.codes { display:flex; flex-direction:column; gap:4px; margin:10px 0; }
+.codes button { text-align:left; background:#f1f4f7; color:var(--ink); font-size:14px; }
+.codes button.on { outline:2px solid var(--accent); }
+.payer { margin:8px 0; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+td.num { text-align:right; white-space:nowrap; }
+td .src { color:var(--muted); font-size:11px; word-break:break-all; }
+footer { color:var(--muted); font-size:12px; text-align:center; padding:8px 24px 24px; }

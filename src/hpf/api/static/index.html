@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dallas Hospital Price Finder</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Dallas Hospital Price Finder</h1>
+  <p class="sub">Compare what six Dallas hospitals charge, using their own federally required price files, and
+    estimate what you would pay on your plan. Every number links back to its source row or plan page.</p>
+</header>
+<main>
+  <section class="chat">
+    <div class="controls">
+      <label>Your plan
+        <select id="plan"><option value="">No plan selected (show prices only)</option></select>
+      </label>
+      <span id="quota" class="quota"></span>
+    </div>
+    <div id="log" class="log" aria-live="polite">
+      <div class="msg bot">Ask about a procedure, for example "How much is a knee MRI at Parkland with Aetna?"
+        Pick your plan above to get an out-of-pocket estimate.</div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <form id="ask">
+      <input id="q" autocomplete="off" maxlength="2000" placeholder="Ask about a procedure, hospital or insurer">
+      <button>Ask</button>
+    </form>
+  </section>
+  <section class="lookup">
+    <h2>Look up a price</h2>
+    <form id="find">
+      <input id="fq" autocomplete="off" placeholder="e.g. colonoscopy, CT head, 70450">
+      <button>Search</button>
+    </form>
+    <div id="codes" class="codes"></div>
+    <label class="payer">Insurer
+      <select id="payer"><option value="">Cash and list prices</option></select>
+    </label>
+    <div id="table"></div>
+  </section>
+</main>
+<footer>Prices are hospital facility charges from public CMS machine-readable files; doctor fees may be billed
+  separately. Estimates are not a quote or medical advice. No personal data is stored.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
