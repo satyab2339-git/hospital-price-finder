@@ -1,0 +1,65 @@
+# Dallas-area hospitals whose CMS machine-readable standard-charge files we ingest.
+# The ingest job first reads each system's cms-hpt.txt (the discovery file CMS requires
+# at the root of the hospital's website) and uses the mrf-url listed there for the
+# matching location-name. `fallback_url` is only used if discovery fails.
+hospitals:
+  - id: parkland
+    name: Parkland Memorial Hospital
+    system: Parkland Health
+    city: Dallas
+    zip: "75235"
+    cms_hpt: https://www.parklandhealth.org/cms-hpt.txt
+    location_match: parkland
+    fallback_url: "https://www.parklandhealth.org/Uploads/Public/Documents/PDFs/Reports-Discolures/2026/price transparency/756004221_parkland-health_standardcharges.csv_10162026.zip"
+    source_page: https://www.parklandhealth.org/price-transparency
+
+  - id: utsw
+    name: UT Southwestern Medical Center (Clements University Hospital)
+    system: UT Southwestern
+    city: Dallas
+    zip: "75390"
+    cms_hpt: https://utswmed.org/cms-hpt.txt
+    location_match: southwestern
+    fallback_url: https://search.hospitalpriceindex.com/hpi2/machineReadable/universityoftexassouthwesternmedicalcenter/10906
+    source_page: https://utswmed.org/patient-resources/hospital-charge-list/
+
+  - id: thr_dallas
+    name: Texas Health Presbyterian Hospital Dallas
+    system: Texas Health Resources
+    city: Dallas
+    zip: "75231"
+    cms_hpt: https://www.texashealth.org/cms-hpt.txt
+    location_match: presbyterian hospital dallas
+    fallback_url: https://thrpricetransparency01.blob.core.windows.net/mrf/751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv
+    source_page: https://www.texashealth.org/Costs-and-Billing/Hospital-Charge-Information
+
+  - id: bumc
+    name: Baylor University Medical Center
+    system: Baylor Scott & White Health
+    city: Dallas
+    zip: "75246"
+    cms_hpt: https://www.bswhealth.com/cms-hpt.txt
+    location_match: baylor university medical center
+    fallback_url: https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/751837454_baylor-university-medical-center_standardcharges.csv
+    source_page: https://www.bswhealth.com/patient-tools/patient-registration-and-billing/estimate-your-cost-care/
+
+  - id: methodist_dallas
+    name: Methodist Dallas Medical Center
+    system: Methodist Health System
+    city: Dallas
+    zip: "75203"
+    cms_hpt: https://www.methodisthealthsystem.org/cms-hpt.txt
+    location_match: methodist dallas
+    fallback_url: https://www.methodisthealthsystem.org/sites/default/files/Price%20Transparency/750800661_MethodistDallasMedicalCenter_standardcharges.zip
+    source_page: https://www.methodisthealthsystem.org/patients-visitors/patient-tools-support/estimates-charges
+
+  - id: medical_city_dallas
+    name: Medical City Dallas
+    system: Medical City Healthcare (HCA)
+    city: Dallas
+    zip: "75230"
+    cms_hpt: https://medicalcityhealthcare.com/cms-hpt.txt
+    location_match: medical city dallas
+    # The HCA blob URL carries a signed token that rotates, so discovery is the primary path.
+    fallback_url: null
+    source_page: https://medicalcityhealthcare.com/patient-resources/patient-financial-resources/pricing-transparency-cms-required-file-of-standard-charges

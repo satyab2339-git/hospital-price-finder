@@ -1,0 +1,29 @@
+# Public Summary of Benefits and Coverage (SBC) PDFs used by the RAG side.
+# All are public documents for large Texas public-employer plans administered by
+# Blue Cross and Blue Shield of Texas, so they line up with the BCBSTX negotiated
+# rates in the hospital files.
+plans:
+  - id: trs_ac_hd
+    name: TRS-ActiveCare HD (2026-27)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-hd-2026-27.pdf
+  - id: trs_ac_primary
+    name: TRS-ActiveCare Primary (2026-27)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-prim-2026-27.pdf
+  - id: trs_ac_primary_plus
+    name: TRS-ActiveCare Primary+ (2026-27)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-prim+-2026-27.pdf
+  - id: trs_ac_2
+    name: TRS-ActiveCare 2 (2026-27)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-2-2026-27.pdf
+  - id: healthselect_inarea
+    name: HealthSelect of Texas In-Area (PY26)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://healthselect.bcbstx.com/pdf/py26-sbc-inarea.pdf
+  - id: ut_select_ooa
+    name: UT SELECT Out-of-Area Network (FY2027)
+    payer: Blue Cross Blue Shield of Texas
+    url: https://www.utsystem.edu/sites/default/files/documents/publication/2026/out-of-area-network-summary-of-benefits-and-coverage/sbc-ooa-fy2027.pdf
