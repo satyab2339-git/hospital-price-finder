@@ -20,4 +20,8 @@ jobs:
             -H "Authorization: Bearer $GROQ_API_KEY" -H "Content-Type: application/json" \
             -d '{"model":"llama-3.3-70b-versatile","max_tokens":5,"messages":[{"role":"user","content":"Reply with OK"}]}')
           echo "Groq HTTP status: $code"
-          if [ "$code" = "200" ]; then python3 -c "import json;print('model reply:', json.load(open('/tmp/r.json'))['choices'][0]['message']['content'])"; else exit 1; fi
+          python3 -c "import json;d=json.load(open('/tmp/r.json'));print('model reply:', d['choices'][0]['message']['content']) if 'choices' in d else print('error:', d.get('error', {}).get('message'))"
+          mcode=$(curl -s -o /tmp/m.json -w '%{http_code}' https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY")
+          echo "Groq models HTTP status: $mcode"
+          if [ "$mcode" = "200" ]; then python3 -c "import json;print('models:', sorted(m['id'] for m in json.load(open('/tmp/m.json'))['data']))"; fi
+          [ "$code" = "200" ]
