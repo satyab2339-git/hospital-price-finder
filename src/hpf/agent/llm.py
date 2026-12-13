@@ -1,4 +1,4 @@
-"""Free-tier chat model: Groq (Llama 3.3 70B) or Google Gemini, chosen by which key is set."""
+"""Free-tier chat model: Groq (GPT-OSS 120B) or Google Gemini, chosen by which key is set."""
 from __future__ import annotations
 
 import os
@@ -6,7 +6,7 @@ import os
 # USD per 1M tokens on the providers' *paid* tiers, used only to report what a question would cost
 # at scale. The demo itself runs on the free tier and costs $0.
 PAID_PRICE_PER_M = {
-    "llama-3.3-70b-versatile": (0.59, 0.79),
+    "openai/gpt-oss-120b": (0.33, 0.71),  # Groq model page, December 2026
     "gemini-2.5-flash": (0.30, 2.50),
 }
 
@@ -22,7 +22,7 @@ def provider() -> str | None:
 def model_name() -> str | None:
     p = provider()
     if p == "groq":
-        return os.environ.get("HPF_GROQ_MODEL", "llama-3.3-70b-versatile")
+        return os.environ.get("HPF_GROQ_MODEL", "openai/gpt-oss-120b")
     if p == "gemini":
         return os.environ.get("HPF_GEMINI_MODEL", "gemini-2.5-flash")
     return None

@@ -27,7 +27,7 @@ flowchart LR
   subgraph App["FastAPI app in Docker (Hugging Face Space)"]
     UI[Chat UI] --> API[/api/chat/]
     API --> L{Daily limit}
-    L -- under --> G[LangGraph agent<br/>Groq Llama 3.3 70B or Gemini]
+    L -- under --> G[LangGraph agent<br/>Groq GPT-OSS 120B or Gemini]
     L -- over or no key --> F[Rule-based lookup]
     G --> IG[Input guard:<br/>PII, injection, medical advice]
     G <--> MCP[MCP server<br/>6 tools]

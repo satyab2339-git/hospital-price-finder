@@ -18,10 +18,50 @@ jobs:
           if [ -z "$GROQ_API_KEY" ]; then echo "GROQ_API_KEY is not set"; exit 1; fi
           code=$(curl -s -o /tmp/r.json -w '%{http_code}' https://api.groq.com/openai/v1/chat/completions \
             -H "Authorization: Bearer $GROQ_API_KEY" -H "Content-Type: application/json" \
-            -d '{"model":"llama-3.3-70b-versatile","max_tokens":5,"messages":[{"role":"user","content":"Reply with OK"}]}')
+            -d '{"model":"openai/gpt-oss-120b","max_tokens":200,"messages":[{"role":"user","content":"Reply with OK"}]}')
           echo "Groq HTTP status: $code"
           python3 -c "import json;d=json.load(open('/tmp/r.json'));print('model reply:', d['choices'][0]['message']['content']) if 'choices' in d else print('error:', d.get('error', {}).get('message'))"
           mcode=$(curl -s -o /tmp/m.json -w '%{http_code}' https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY")
           echo "Groq models HTTP status: $mcode"
           if [ "$mcode" = "200" ]; then python3 -c "import json;print('models:', sorted(m['id'] for m in json.load(open('/tmp/m.json'))['data']))"; fi
           [ "$code" = "200" ]
+
+  agent:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HPF_EMBEDDER: hash
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - run: python scripts/build_index.py
+      - name: One question through the agent and its MCP tools
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          python - <<'PY'
+          import asyncio, json
+          from hpf.agent.graph import Agent, mcp_tools_session
+          from hpf.agent.llm import model_name
+
+          async def main():
+              async with (await mcp_tools_session()) as tools:
+                  r = await Agent(tools).aask("How much does a knee MRI without contrast cost at Parkland for Blue Cross?")
+              print("model:", model_name())
+              print("tool results:", [sorted(p)[:4] if isinstance(p, dict) else str(p)[:60] for p in r["tool_results"]])
+              print("guard:", json.dumps(r["guard"]))
+              print("usage:", r["usage"], "latency_s:", r["latency_s"])
+              print("answer:", r["answer"][:800])
+              assert r["tool_results"], "no tool was called"
+          asyncio.run(main())
+          PY
