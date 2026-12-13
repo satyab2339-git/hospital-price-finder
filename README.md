@@ -1,3 +1,198 @@
-# Hospital Price Finder
+# Dallas Hospital Price Finder
 
-Work in progress.
+Ask "what does a knee MRI cost at Baylor with my plan?" and get the hospital's own published price,
+the insurer's negotiated rate, and an out-of-pocket estimate from your plan's Summary of Benefits,
+with every number traced to a file row or a document page.
+
+The project joins a **structured data side** (multi-GB federal price-transparency files streamed into
+a normalized price table) with a **RAG side** (plan documents chunked, embedded and searched with hybrid
+retrieval and a cross-encoder reranker). A **LangGraph agent** connects the two, and its tools are
+served over **MCP**. Everything runs on free tiers.
+
+<!-- RESULTS:START -->
+<!-- RESULTS:END -->
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Ingest["Data refresh (GitHub Actions)"]
+    A[cms-hpt.txt discovery<br/>6 Dallas hospitals] --> B[Resumable download<br/>0.5 to 2.2 GB per file]
+    B --> C[Streaming parse<br/>DuckDB CSV / ijson JSON]
+    C --> D[(prices.parquet<br/>normalized rows)]
+    P[Plan SBC PDFs] --> Q[Structure-aware chunking<br/>question, table row, prose]
+    Q --> R[bge-small-en-v1.5<br/>embeddings]
+    R --> S[(NumPy store or<br/>Postgres + pgvector)]
+  end
+  subgraph App["FastAPI app in Docker (Hugging Face Space)"]
+    UI[Chat UI] --> API[/api/chat/]
+    API --> L{Daily limit}
+    L -- under --> G[LangGraph agent<br/>Groq Llama 3.3 70B or Gemini]
+    L -- over or no key --> F[Rule-based lookup]
+    G --> IG[Input guard:<br/>PII, injection, medical advice]
+    G <--> MCP[MCP server<br/>6 tools]
+    G --> OG[Output guard:<br/>every $ grounded and cited]
+    MCP --> T1[search_procedure_codes<br/>BM25 + vector, RRF]
+    MCP --> T2[get_hospital_prices<br/>DuckDB over Parquet]
+    MCP --> T3[search_plan_documents<br/>hybrid + bge-reranker]
+    MCP --> T4[estimate_out_of_pocket<br/>deterministic math]
+  end
+  D --> T2
+  S --> T3
+  G -.traces.-> LF[Langfuse]
+```
+
+## How it works
+
+**1. Price files.** Under the CMS hospital price transparency rule, hospitals publish machine-readable
+price files and list them in a `cms-hpt.txt` file at their site root. `scripts/ingest.py` reads that
+file, downloads each hospital's file with HTTP range resume (the largest is 2.2 GB), and parses it
+without loading it into memory: DuckDB's CSV reader for the tall and wide CSV templates, `ijson` for
+the JSON template. Only rows for a 139-code catalog are kept (office visits, labs, imaging, common
+procedures and surgeries, births, and inpatient DRGs). Payer names are normalized across files, so
+"BCBS TX PPO" and "BLUE CROSS BLUE SHIELD OF TEXAS" become one insurer. Every row keeps its source
+file and row number for citations.
+
+**2. Prices that mean something.** A code often appears on several line items: professional and
+facility fees, different settings, many contracts. The price tool uses the facility line (modifier 26
+professional rows excluded, outpatient for CPT and HCPCS, inpatient for DRGs), takes each contract's
+rate, and reports the median across the insurer's contracts. Rates under 10% of the code's median at
+that hospital are dropped, because some files store relative weights or per-unit factors in the
+dollar column. Percent-of-charges rates are converted with the gross charge.
+
+**3. Code search.** People say "knee MRI", files say `73721`. The catalog carries my own plain-language
+names (official CPT descriptors are AMA-copyrighted) plus the descriptions hospitals use in their
+files, searched with BM25 and bge-small vectors fused by reciprocal rank fusion.
+
+**4. Plan documents (RAG).** Summary of Benefits and Coverage PDFs follow a federal template, and the
+chunker follows that structure. Each "Important Question" becomes a chunk, each row of the "What you
+will pay" table becomes a chunk with its in-network and out-of-network terms, and remaining text
+becomes 120-word windows with a 25-word overlap. Retrieval runs BM25 and vector search (20 candidates
+each), fuses them with RRF, and reranks with `BAAI/bge-reranker-base`.
+
+**5. Out-of-pocket estimate.** The language model never does money math. The estimator takes the
+insurer's negotiated rate from the hospital file, reads the deductible, out-of-pocket limit, copay and
+coinsurance from the retrieved plan rows with small parsers, and applies deductible, then copay, then
+coinsurance, capped at the out-of-pocket limit. The answer lists the steps, the assumptions and the
+page each term came from.
+
+**6. Agent and guardrails.** A LangGraph graph runs an input guard, then the LLM with tools, then an
+output guard. The input guard redacts personal identifiers, flags prompt injection, and declines
+questions that ask for medical advice. The output guard checks that every dollar amount in the answer
+appears in a tool result (within rounding) and that prices carry a citation. An ungrounded answer gets
+one rewrite; if it is still ungrounded, it is replaced by the verified figures only. The tools are
+served by an MCP server (`python -m hpf.mcp_server`), so the same tools work in any MCP client.
+
+**7. Free-tier safety.** A daily question limit (200 a day, 25 per visitor by default) keeps the demo
+within the free LLM quota. When the limit is reached, or the provider returns a quota error, the app
+says so in plain words and answers with the rule-based lookup, which needs no LLM.
+
+## Data
+
+| Hospital | Found via | File | Records scanned | Rows kept |
+|---|---|---|---:|---:|
+| Parkland Memorial Hospital | cms-hpt.txt | CSV tall, 522 MB | 1,517,377 | 27,560 |
+| UT Southwestern | cms-hpt.txt | CSV tall, 1.48 GB | 5,431,906 | 25,013 |
+| Texas Health Presbyterian Dallas | cms-hpt.txt | CSV tall, 2.23 GB | 8,350,874 | 22,586 |
+| Baylor University Medical Center | cms-hpt.txt | CSV tall, 593 MB | 2,181,021 | 16,274 |
+| Methodist Dallas Medical Center | cms-hpt.txt | CSV tall, 574 MB | 1,171,521 | 13,661 |
+| Medical City Dallas | fallback URL | JSON, 857 MB | 394,806 | 35,092 |
+| **Total** | | **6.26 GB** | **19,047,505** | **140,186** |
+
+All six files use CMS template version 3.0.0. The result covers 138 codes and 129 normalized payers.
+
+Plans: TRS-ActiveCare HD, Primary, Primary+ and 2, and HealthSelect of Texas In-Area, all
+administered by Blue Cross Blue Shield of Texas. Estimates use BCBSTX PPO rates from the hospital
+files as the closest published proxy for each plan's network rate.
+
+All data is public and contains no patient information. `data/ingest_report.json` records each file's
+URL, size, template version and parse stats.
+
+## Run it
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python scripts/build_index.py              # embeds the plan documents into data/index
+export GROQ_API_KEY=...                    # optional; without it the app uses the rule-based lookup
+PYTHONPATH=src uvicorn hpf.api.app:app --port 7860
+```
+
+Or with Docker:
+
+```bash
+docker build -t hpf . && docker run -p 7860:7860 -e GROQ_API_KEY hpf
+```
+
+Optional settings: `GOOGLE_API_KEY` (Gemini instead of Groq), `LANGFUSE_PUBLIC_KEY` and
+`LANGFUSE_SECRET_KEY` (tracing), `DATABASE_URL` (Postgres with pgvector, such as a free Supabase
+project, instead of the in-process vector store), `HPF_DAILY_LIMIT`.
+
+To use the tools from any MCP client:
+
+```bash
+PYTHONPATH=src python -m hpf.mcp_server
+```
+
+## Tests and CI
+
+- `pytest` (35 tests): parsers on synthetic tall CSV, wide CSV and JSON files, `cms-hpt.txt`
+  discovery, pricing rules, cost-share parsing and the estimator, guardrails, the daily limiter, the
+  LangGraph agent with a scripted model (tool routing and the grounding retry), the API, the MCP
+  server, and pgvector against a real Postgres service container.
+- CI also lints with ruff, builds the Docker image and smoke-tests it, and validates the Terraform.
+- `data refresh` workflow: monthly re-download and parse, committed back to `data/`.
+- `index and eval` workflow: builds the bge index and runs the evaluation below on a CPU runner.
+
+## Evaluation
+
+The evaluation sets are in `eval/gold/`:
+
+- `price_questions.yaml`: 67 plain-language price questions. Each stores the SQL that computes its
+  answer directly from the Parquet file, so the gold answers follow the data.
+- `code_queries.csv`: 80 everyday descriptions ("scan of my knee with a magnet machine") with the
+  acceptable codes.
+- `rag_questions.yaml`: 20 questions asked of every plan. Relevance comes from the document's own
+  structure (which table row or question a chunk is), not from any retriever.
+- `plan_terms.yaml`: deductibles, out-of-pocket limits and 35 service cost-shares, read by hand from
+  the PDFs.
+
+`eval/run_offline.py` scores prices, code search, retrieval (BM25, vector and hybrid, each with and
+without the reranker, plus a top-k sweep) and plan-term extraction. `eval/run_agent.py` runs the LLM
+agent over MCP against the rule-based baseline and scores plan answers with RAGAS. Full numbers are
+in [eval/results/RESULTS.md](eval/results/RESULTS.md).
+
+## Additions beyond the original plan
+
+- SQL-checked gold answers that regenerate with each data refresh.
+- A rule-based baseline that is also the no-LLM fallback, so the demo keeps working when the free quota runs out.
+- An output guard that checks every dollar figure against tool results, with one retry.
+- Facility-line pricing and an outlier floor for non-dollar values in dollar columns.
+- A Docker smoke test and a real pgvector test in CI.
+
+## Limitations
+
+- Prices are facility charges; physician, anesthesia and pathology fees are billed separately.
+- Negotiated rates are contract rates, not a quote. Plan names in hospital files rarely match employer
+  plan names, so estimates use the insurer's PPO contracts as a proxy.
+- Some hospitals publish no gross charge or cash price for some codes, so those fields stay empty.
+- Plan terms come from the two-tier SBC layout. Three-tier layouts (such as UT SELECT) and per-day
+  copay maximums are not modeled, and HealthSelect's separate coinsurance limit is not applied.
+- The daily limit is stored on the container's disk, so it resets if the Space restarts.
+
+## Repository layout
+
+```
+config/           hospitals, plans, 139-code catalog
+scripts/          ingest.py, fetch_plans.py, build_index.py
+src/hpf/ingest    discovery, resumable download, streaming parsers, normalization
+src/hpf/pricedb.py price queries (DuckDB over Parquet)
+src/hpf/tools.py   the six tools shared by the agent and the MCP server
+src/hpf/codes     plain words to billing codes
+src/hpf/rag       chunking, embeddings, hybrid retrieval, reranking, plan terms, estimator
+src/hpf/agent     LangGraph graph, guardrails, daily limit, rule-based fallback
+src/hpf/api       FastAPI app and chat UI
+src/hpf/mcp_server.py
+eval/             gold sets, evaluation scripts, results
+infra/terraform   AWS reference stack (App Runner, RDS with pgvector, S3); validated in CI, never applied
+```

@@ -99,8 +99,25 @@ def _relevant(chunk: dict, rx: re.Pattern) -> bool:
     return bool(rx.search(key))
 
 
+class CachedReranker:
+    """Remembers cross-encoder scores for (query, chunk) pairs. The six retrieval configurations
+    and the candidate-pool sweep rerank largely the same pairs, so scoring each pair once keeps the
+    evaluation inside the CI time budget. Latency is measured separately, without this cache."""
+
+    def __init__(self, inner):
+        self.inner, self.name, self.cache = inner, inner.name, {}
+
+    def score(self, query: str, docs: list[str]) -> list[float]:
+        todo = [d for d in dict.fromkeys(docs) if (query, d) not in self.cache]
+        if todo:
+            for d, s in zip(todo, self.inner.score(query, todo)):
+                self.cache[(query, d)] = s
+        return [self.cache[(query, d)] for d in docs]
+
+
 def eval_retrieval(quick: bool = False) -> dict:
     r = get_retriever()
+    real_reranker = r.reranker
     qs = yaml.safe_load((GOLD / "rag_questions.yaml").read_text())["questions"]
     plans = sorted({c["plan_id"] for c in r.chunks})
     cases = []
@@ -115,20 +132,30 @@ def eval_retrieval(quick: bool = False) -> dict:
     idx = {id(c): i for i, c in enumerate(r.chunks)}
     configs = [("bm25", False), ("vector", False), ("hybrid", False), ("bm25", True), ("vector", True), ("hybrid", True)]
     out = {"cases": len(cases), "plans": plans, "configs": {}}
+    # latency: one case per question, real (uncached) models
+    timing_cases = list({q: (pid, q, rel) for pid, q, rel in cases}.values())
+    timings = {}
+    for mode, rr in configs:
+        ms = []
+        for pid, q, _ in timing_cases:
+            with Timer() as t:
+                r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
+            ms.append(t.ms)
+        timings[f"{mode}{'+rerank' if rr else ''}"] = lat(ms)
+    out["latency_cases"] = len(timing_cases)
+    r._reranker = CachedReranker(real_reranker)
     ranks_store = {}
     for mode, rr in configs:
-        ranks, ms = [], []
+        ranks = []
         for pid, q, rel in cases:
-            with Timer() as t:
-                hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
-            ms.append(t.ms)
+            hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
             order = [idx[id(h.chunk)] for h in hits]
             ranks.append(next((n + 1 for n, i in enumerate(order) if i in rel), None))
         name = f"{mode}{'+rerank' if rr else ''}"
         ranks_store[name] = ranks
         out["configs"][name] = {
             **{f"hit@{k}": round(sum(1 for x in ranks if x and x <= k) / len(ranks), 3) for k in (1, 3, 5)},
-            "mrr@10": round(sum(1 / x for x in ranks if x) / len(ranks), 3), "latency": lat(ms)}
+            "mrr@10": round(sum(1 / x for x in ranks if x) / len(ranks), 3), "latency": timings[name]}
     best = max(out["configs"], key=lambda n: (out["configs"][n]["mrr@10"], out["configs"][n]["hit@3"]))
     sweep = {k: round(sum(1 for x in ranks_store[best] if x and x <= k) / len(cases), 3) for k in range(1, 9)}
     top = max(sweep.values())
@@ -145,6 +172,7 @@ def eval_retrieval(quick: bool = False) -> dict:
                 hits_at3 += any(idx[id(h.chunk)] in rel for h in hits)
             pool[n_c] = round(hits_at3 / len(cases), 3)
         out["rerank_candidates_hit@3"] = pool
+    r._reranker = real_reranker
     return out
 
 
