@@ -38,3 +38,32 @@ jobs:
           # the pgvector test uses its own table; the app tests keep the in-process store
           DATABASE_URL= pytest -q -m "not pgvector"
           pytest -q -m pgvector
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the Space image
+        run: docker build -t hpf .
+      - name: Smoke test (no LLM key, so the rule-based lookup answers)
+        run: |
+          docker run -d --name hpf -p 7860:7860 hpf
+          for i in $(seq 1 60); do curl -sf localhost:7860/health && break; sleep 2; done
+          curl -sf localhost:7860/health
+          curl -sf -X POST localhost:7860/api/chat -H 'content-type: application/json' \
+            -d '{"message":"How much is a knee MRI at Parkland with Aetna?","plan_id":"trs_ac_hd"}' | tee /tmp/r.json
+          grep -q '73721' /tmp/r.json
+          docker logs hpf | tail -20
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -diff
+      - run: terraform init -backend=false
+      - run: terraform validate

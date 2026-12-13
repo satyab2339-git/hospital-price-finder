@@ -30,8 +30,5 @@ plans:
     payer: Blue Cross Blue Shield of Texas
     rate_plan_hint: PPO
     url: https://healthselect.bcbstx.com/pdf/py26-sbc-inarea.pdf
-  - id: ut_select_ppo
-    name: UT SELECT PPO Network (FY2027)
-    payer: Blue Cross Blue Shield of Texas
-    rate_plan_hint: PPO
-    url: https://www.utsystem.edu/sites/default/files/documents/publication/2026/ppo-network-summary-of-benefits-and-coverage/sbc-ppo-fy2027.pdf
+# Not included yet: UT SELECT PPO. Its SBC has three price tiers (UT Health network, in-network,
+# out-of-network) with cells wrapped over several table rows, which the two-tier parser does not handle.

@@ -1,0 +1,13 @@
+.git
+.github
+**/__pycache__
+.pytest_cache
+.ruff_cache
+data/raw
+data/hospitals
+data/index
+eval
+infra
+tests
+*.md
+!README.md
