@@ -1,0 +1,648 @@
+questions:
+- id: cash-73721-methodist_dallas
+  type: cash_price
+  code: '73721'
+  hospital: methodist_dallas
+  question: What is the cash price for a knee MRI at Methodist Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '73721' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers,\
+    \ '') NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT\
+    \ NULL OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-73721-parkland
+  type: payer_median
+  code: '73721'
+  hospital: parkland
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay Parkland for a knee MRI?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '73721' AND hospital_id = 'parkland' AND coalesce(modifiers, '') NOT LIKE '%26%'\n \
+    \   AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue Shield\
+    \ of Texas' AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-73721
+  type: cheapest_cash
+  code: '73721'
+  question: Which Dallas hospital has the lowest cash price for a knee MRI?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '73721' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-70450-medical_city_dallas
+  type: cash_price
+  code: '70450'
+  hospital: medical_city_dallas
+  question: What is the cash price for a CT scan of the head at Medical City Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '70450' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers,\
+    \ '') NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT\
+    \ NULL OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-70450-bumc
+  type: payer_median
+  code: '70450'
+  hospital: bumc
+  payer: Aetna
+  question: How much does Aetna pay Baylor University Medical Center for a CT scan of the head?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '70450' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Aetna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-70450
+  type: cheapest_cash
+  code: '70450'
+  question: Which Dallas hospital has the lowest cash price for a CT scan of the head?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '70450' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-71046-parkland
+  type: cash_price
+  code: '71046'
+  hospital: parkland
+  question: What is the cash price for a chest x-ray at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '71046' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-71046-methodist_dallas
+  type: payer_median
+  code: '71046'
+  hospital: methodist_dallas
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay Methodist Dallas for a chest x-ray?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '71046' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND\
+    \ amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cash-72148-thr_dallas
+  type: cash_price
+  code: '72148'
+  hospital: thr_dallas
+  question: What is the cash price for a lower back MRI at Texas Health Presbyterian Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '72148' AND hospital_id = 'thr_dallas' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-72148-utsw
+  type: payer_median
+  code: '72148'
+  hospital: utsw
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay UT Southwestern for a lower back MRI?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '72148' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue Shield of Texas'\
+    \ AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cash-74177-utsw
+  type: cash_price
+  code: '74177'
+  hospital: utsw
+  question: What is the cash price for a CT of the abdomen and pelvis with contrast at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '74177' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-74177-bumc
+  type: payer_median
+  code: '74177'
+  hospital: bumc
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay Baylor University Medical Center for a CT of the abdomen and pelvis with contrast?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '74177' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND amt IS NOT\
+    \ NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-74177
+  type: cheapest_cash
+  code: '74177'
+  question: Which Dallas hospital has the lowest cash price for a CT of the abdomen and pelvis with contrast?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '74177' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-77067-bumc
+  type: cash_price
+  code: '77067'
+  hospital: bumc
+  question: What is the cash price for a screening mammogram at Baylor University Medical Center?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '77067' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-77067-methodist_dallas
+  type: payer_median
+  code: '77067'
+  hospital: methodist_dallas
+  payer: Cigna
+  question: How much does Cigna pay Methodist Dallas for a screening mammogram?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '77067' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Cigna' AND amt IS NOT\
+    \ NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-77067
+  type: cheapest_cash
+  code: '77067'
+  question: Which Dallas hospital has the lowest cash price for a screening mammogram?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '77067' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-76700-parkland
+  type: cash_price
+  code: '76700'
+  hospital: parkland
+  question: What is the cash price for an abdominal ultrasound at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '76700' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-76700-utsw
+  type: payer_median
+  code: '76700'
+  hospital: utsw
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay UT Southwestern for an abdominal ultrasound?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '76700' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue Shield of Texas'\
+    \ AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-76700
+  type: cheapest_cash
+  code: '76700'
+  question: Which Dallas hospital has the lowest cash price for an abdominal ultrasound?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '76700' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-93306-methodist_dallas
+  type: cash_price
+  code: '93306'
+  hospital: methodist_dallas
+  question: What is the cash price for an echocardiogram at Methodist Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '93306' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers,\
+    \ '') NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT\
+    \ NULL OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-93306-bumc
+  type: payer_median
+  code: '93306'
+  hospital: bumc
+  payer: Aetna
+  question: How much does Aetna pay Baylor University Medical Center for an echocardiogram?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '93306' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Aetna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-93306
+  type: cheapest_cash
+  code: '93306'
+  question: Which Dallas hospital has the lowest cash price for an echocardiogram?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '93306' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-93000-utsw
+  type: cash_price
+  code: '93000'
+  hospital: utsw
+  question: What is the cash price for an EKG at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '93000' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-93000-methodist_dallas
+  type: payer_median
+  code: '93000'
+  hospital: methodist_dallas
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay Methodist Dallas for an EKG?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '93000' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND\
+    \ amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-93000
+  type: cheapest_cash
+  code: '93000'
+  question: Which Dallas hospital has the lowest cash price for an EKG?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '93000' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-45378-parkland
+  type: cash_price
+  code: '45378'
+  hospital: parkland
+  question: What is the cash price for a diagnostic colonoscopy at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '45378' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-45378-thr_dallas
+  type: payer_median
+  code: '45378'
+  hospital: thr_dallas
+  payer: Cigna
+  question: How much does Cigna pay Texas Health Presbyterian Dallas for a diagnostic colonoscopy?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '45378' AND hospital_id = 'thr_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Cigna' AND amt IS NOT\
+    \ NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-45378
+  type: cheapest_cash
+  code: '45378'
+  question: Which Dallas hospital has the lowest cash price for a diagnostic colonoscopy?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '45378' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-45385-parkland
+  type: cash_price
+  code: '45385'
+  hospital: parkland
+  question: What is the cash price for a colonoscopy with polyp removal at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '45385' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-45385-medical_city_dallas
+  type: payer_median
+  code: '45385'
+  hospital: medical_city_dallas
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay Medical City Dallas for a colonoscopy with polyp removal?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '45385' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers, '') NOT LIKE\
+    \ '%26%'\n    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt)\
+    \ AS f FROM b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue\
+    \ Shield of Texas' AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-45385
+  type: cheapest_cash
+  code: '45385'
+  question: Which Dallas hospital has the lowest cash price for a colonoscopy with polyp removal?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '45385' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-47562-parkland
+  type: cash_price
+  code: '47562'
+  hospital: parkland
+  question: What is the cash price for gallbladder removal surgery at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '47562' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-47562-utsw
+  type: payer_median
+  code: '47562'
+  hospital: utsw
+  payer: Aetna
+  question: How much does Aetna pay UT Southwestern for gallbladder removal surgery?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '47562' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Aetna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-47562
+  type: cheapest_cash
+  code: '47562'
+  question: Which Dallas hospital has the lowest cash price for gallbladder removal surgery?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '47562' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-29881-parkland
+  type: cash_price
+  code: '29881'
+  hospital: parkland
+  question: What is the cash price for a knee arthroscopy for a torn meniscus at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '29881' AND hospital_id = 'parkland' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-29881-parkland
+  type: payer_median
+  code: '29881'
+  hospital: parkland
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay Parkland for a knee arthroscopy for a torn meniscus?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '29881' AND hospital_id = 'parkland' AND coalesce(modifiers, '') NOT LIKE '%26%'\n \
+    \   AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND\
+    \ amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-29881
+  type: cheapest_cash
+  code: '29881'
+  question: Which Dallas hospital has the lowest cash price for a knee arthroscopy for a torn meniscus?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '29881' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-66984-utsw
+  type: cash_price
+  code: '66984'
+  hospital: utsw
+  question: What is the cash price for cataract surgery at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '66984' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-66984-utsw
+  type: payer_median
+  code: '66984'
+  hospital: utsw
+  payer: Cigna
+  question: How much does Cigna pay UT Southwestern for cataract surgery?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '66984' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Cigna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-66984
+  type: cheapest_cash
+  code: '66984'
+  question: Which Dallas hospital has the lowest cash price for cataract surgery?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '66984' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-80061-thr_dallas
+  type: cash_price
+  code: '80061'
+  hospital: thr_dallas
+  question: What is the cash price for a lipid panel at Texas Health Presbyterian Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '80061' AND hospital_id = 'thr_dallas' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-80061-methodist_dallas
+  type: payer_median
+  code: '80061'
+  hospital: methodist_dallas
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay Methodist Dallas for a lipid panel?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '80061' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue Shield\
+    \ of Texas' AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-80061
+  type: cheapest_cash
+  code: '80061'
+  question: Which Dallas hospital has the lowest cash price for a lipid panel?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '80061' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-85025-thr_dallas
+  type: cash_price
+  code: '85025'
+  hospital: thr_dallas
+  question: What is the cash price for a complete blood count at Texas Health Presbyterian Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '85025' AND hospital_id = 'thr_dallas' AND coalesce(modifiers, '')\
+    \ NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL\
+    \ OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-85025-bumc
+  type: payer_median
+  code: '85025'
+  hospital: bumc
+  payer: Aetna
+  question: How much does Aetna pay Baylor University Medical Center for a complete blood count?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '85025' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Aetna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-85025
+  type: cheapest_cash
+  code: '85025'
+  question: Which Dallas hospital has the lowest cash price for a complete blood count?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '85025' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-470-parkland
+  type: cash_price
+  code: '470'
+  hospital: parkland
+  question: What is the cash price for a hip or knee replacement hospital stay at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '470' AND hospital_id = 'parkland' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'inpatient') AND (gross_charge IS NOT NULL OR discounted_cash\
+    \ IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT 1"
+- id: neg-470-utsw
+  type: payer_median
+  code: '470'
+  hospital: utsw
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay UT Southwestern for a hip or knee replacement hospital stay?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '470' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'inpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND amt IS NOT\
+    \ NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-470
+  type: cheapest_cash
+  code: '470'
+  question: Which Dallas hospital has the lowest cash price for a hip or knee replacement hospital stay?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '470' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR setting\
+    \ = 'inpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM f WHERE\
+    \ rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-807-parkland
+  type: cash_price
+  code: '807'
+  hospital: parkland
+  question: What is the cash price for a normal vaginal delivery hospital stay at Parkland?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '807' AND hospital_id = 'parkland' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'inpatient') AND (gross_charge IS NOT NULL OR discounted_cash\
+    \ IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT 1"
+- id: neg-807-bumc
+  type: payer_median
+  code: '807'
+  hospital: bumc
+  payer: Cigna
+  question: How much does Cigna pay Baylor University Medical Center for a normal vaginal delivery hospital stay?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '807' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'inpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Cigna' AND amt IS NOT NULL AND\
+    \ amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-807
+  type: cheapest_cash
+  code: '807'
+  question: Which Dallas hospital has the lowest cash price for a normal vaginal delivery hospital stay?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '807' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR setting\
+    \ = 'inpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM f WHERE\
+    \ rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-43235-utsw
+  type: cash_price
+  code: '43235'
+  hospital: utsw
+  question: What is the cash price for an upper endoscopy at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '43235' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-43235-medical_city_dallas
+  type: payer_median
+  code: '43235'
+  hospital: medical_city_dallas
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay Medical City Dallas for an upper endoscopy?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '43235' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers, '') NOT LIKE\
+    \ '%26%'\n    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt)\
+    \ AS f FROM b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue\
+    \ Shield of Texas' AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-43235
+  type: cheapest_cash
+  code: '43235'
+  question: Which Dallas hospital has the lowest cash price for an upper endoscopy?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '43235' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-95810-utsw
+  type: cash_price
+  code: '95810'
+  hospital: utsw
+  question: What is the cash price for a sleep study at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '95810' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-95810-medical_city_dallas
+  type: payer_median
+  code: '95810'
+  hospital: medical_city_dallas
+  payer: Aetna
+  question: How much does Aetna pay Medical City Dallas for a sleep study?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '95810' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers, '') NOT LIKE\
+    \ '%26%'\n    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt)\
+    \ AS f FROM b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Aetna' AND amt\
+    \ IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-95810
+  type: cheapest_cash
+  code: '95810'
+  question: Which Dallas hospital has the lowest cash price for a sleep study?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '95810' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-70551-medical_city_dallas
+  type: cash_price
+  code: '70551'
+  hospital: medical_city_dallas
+  question: What is the cash price for a brain MRI at Medical City Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '70551' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers,\
+    \ '') NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT\
+    \ NULL OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-70551-methodist_dallas
+  type: payer_median
+  code: '70551'
+  hospital: methodist_dallas
+  payer: UnitedHealthcare
+  question: How much does UnitedHealthcare pay Methodist Dallas for a brain MRI?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '70551' AND hospital_id = 'methodist_dallas' AND coalesce(modifiers, '') NOT LIKE '%26%'\n\
+    \    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM\
+    \ b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'UnitedHealthcare' AND\
+    \ amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-70551
+  type: cheapest_cash
+  code: '70551'
+  question: Which Dallas hospital has the lowest cash price for a brain MRI?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '70551' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-77080-utsw
+  type: cash_price
+  code: '77080'
+  hospital: utsw
+  question: What is the cash price for a bone density scan at UT Southwestern?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '77080' AND hospital_id = 'utsw' AND coalesce(modifiers, '') NOT\
+    \ LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT NULL OR\
+    \ discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row LIMIT\
+    \ 1"
+- id: neg-77080-medical_city_dallas
+  type: payer_median
+  code: '77080'
+  hospital: medical_city_dallas
+  payer: Cigna
+  question: How much does Cigna pay Medical City Dallas for a bone density scan?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '77080' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers, '') NOT LIKE\
+    \ '%26%'\n    AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt)\
+    \ AS f FROM b WHERE amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Cigna' AND amt\
+    \ IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-77080
+  type: cheapest_cash
+  code: '77080'
+  question: Which Dallas hospital has the lowest cash price for a bone density scan?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '77080' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"
+- id: cash-97161-medical_city_dallas
+  type: cash_price
+  code: '97161'
+  hospital: medical_city_dallas
+  question: What is the cash price for a physical therapy evaluation at Medical City Dallas?
+  sql: "SELECT discounted_cash FROM prices\nWHERE code = '97161' AND hospital_id = 'medical_city_dallas' AND coalesce(modifiers,\
+    \ '') NOT LIKE '%26%'\n  AND (setting IS NULL OR setting = 'both' OR setting = 'outpatient') AND (gross_charge IS NOT\
+    \ NULL OR discounted_cash IS NOT NULL)\nORDER BY gross_charge DESC NULLS LAST, discounted_cash DESC NULLS LAST, source_row\
+    \ LIMIT 1"
+- id: neg-97161-bumc
+  type: payer_median
+  code: '97161'
+  hospital: bumc
+  payer: Blue Cross Blue Shield of Texas
+  question: How much does Blue Cross Blue Shield of Texas pay Baylor University Medical Center for a physical therapy evaluation?
+  sql: "WITH b AS (\n  SELECT plan_raw, payer, coalesce(negotiated_dollar, negotiated_percentage / 100.0 * gross_charge) AS\
+    \ amt\n  FROM prices WHERE code = '97161' AND hospital_id = 'bumc' AND coalesce(modifiers, '') NOT LIKE '%26%'\n    AND\
+    \ (setting IS NULL OR setting = 'both' OR setting = 'outpatient')),\nfloor AS (SELECT 0.1 * median(amt) AS f FROM b WHERE\
+    \ amt > 0),\nc AS (SELECT plan_raw, max(amt) AS amt FROM b, floor\n      WHERE payer = 'Blue Cross Blue Shield of Texas'\
+    \ AND amt IS NOT NULL AND amt >= floor.f GROUP BY plan_raw)\nSELECT median(amt) FROM c"
+- id: cheapest-97161
+  type: cheapest_cash
+  code: '97161'
+  question: Which Dallas hospital has the lowest cash price for a physical therapy evaluation?
+  sql: "WITH f AS (\n  SELECT hospital_id, discounted_cash,\n         row_number() OVER (PARTITION BY hospital_id ORDER BY\
+    \ gross_charge DESC NULLS LAST,\n                            discounted_cash DESC NULLS LAST, source_row) AS rk\n  FROM\
+    \ prices WHERE code = '97161' AND coalesce(modifiers, '') NOT LIKE '%26%' AND (setting IS NULL OR setting = 'both' OR\
+    \ setting = 'outpatient')\n    AND (gross_charge IS NOT NULL OR discounted_cash IS NOT NULL))\nSELECT hospital_id FROM\
+    \ f WHERE rk = 1 AND discounted_cash IS NOT NULL ORDER BY discounted_cash LIMIT 1"

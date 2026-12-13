@@ -1,0 +1,64 @@
+name: index and eval
+# Builds the bge-small plan index and runs the evaluation on a free GitHub-hosted runner.
+# The LLM agent evaluation runs only when an LLM key secret is set (GROQ_API_KEY or GEMINI_API_KEY).
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: "Also run the LLM agent evaluation (needs an LLM key secret)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HF_HOME: ~/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-small-en-v1.5-reranker-base
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Build plan index (bge-small-en-v1.5)
+        run: python scripts/build_index.py
+      - name: Offline evaluation (prices, code search, retrieval, plan terms, latency)
+        run: python eval/run_offline.py
+      - name: Agent evaluation (LLM + RAGAS)
+        if: github.event.inputs.agent != 'false'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          LANGFUSE_HOST: ${{ secrets.LANGFUSE_HOST }}
+        run: python eval/run_agent.py
+      - run: python eval/report.py
+      - name: Commit index and results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/index eval/results
+          git diff --cached --quiet && echo "no changes" && exit 0
+          git commit -m "eval: rebuild plan index and evaluation results [skip ci]"
+          git pull --rebase origin ${{ github.ref_name }}
+          git push

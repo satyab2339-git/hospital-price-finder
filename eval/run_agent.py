@@ -1,0 +1,213 @@
+"""End-to-end evaluation of the LangGraph agent (needs a free LLM key: GROQ_API_KEY or GOOGLE_API_KEY).
+
+- Price questions (SQL gold) and out-of-pocket questions (gold = the deterministic estimator):
+  answer accuracy, citation rate, guardrail retries, latency, tokens and what each question would
+  cost on the provider's paid tier. The rule-based baseline answers the same questions.
+- Plan-document questions scored with RAGAS (faithfulness, response relevancy, context precision),
+  using the same free LLM as judge and bge-small embeddings.
+Traces go to Langfuse when LANGFUSE_* keys are set. Writes eval/results/agent.json.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import random
+import re
+import time
+
+import duckdb
+import yaml
+
+from common import GOLD, lat, mentions_amount, write
+from hpf import config, tools
+from hpf.agent import fallback
+from hpf.agent.graph import Agent, direct_tools, mcp_tools_session
+from hpf.agent.llm import is_quota_error, model_name, paid_cost_usd, provider
+
+ALIASES = {"parkland": ["parkland"], "utsw": ["ut southwestern", "utsw", "clements"],
+           "thr_dallas": ["presbyterian", "texas health"], "bumc": ["baylor"],
+           "methodist_dallas": ["methodist"], "medical_city_dallas": ["medical city"]}
+PHRASES = {"73721": "a knee MRI", "70450": "a CT scan of the head", "45378": "a diagnostic colonoscopy",
+           "47562": "gallbladder removal surgery", "93306": "an echocardiogram", "72148": "a lower back MRI"}
+
+
+def first_hospital(text: str) -> str | None:
+    tl = text.lower()
+    pos = {hid: min((tl.find(a) for a in al if a in tl), default=10**9) for hid, al in ALIASES.items()}
+    hid, p = min(pos.items(), key=lambda x: x[1])
+    return hid if p < 10**9 else None
+
+
+def build_questions(n_price: int, n_oop: int, n_doc: int, seed: int = 1) -> list[dict]:
+    rnd = random.Random(seed)
+    con = duckdb.connect()
+    con.execute(f"CREATE VIEW prices AS SELECT * FROM read_parquet('{config.PRICES_PARQUET}')")
+    price = yaml.safe_load((GOLD / "price_questions.yaml").read_text())["questions"]
+    rnd.shuffle(price)
+    out = []
+    for q in price[:n_price]:
+        out.append({"kind": "price", "type": q["type"], "question": q["question"], "plan_id": None,
+                    "expected": con.execute(q["sql"]).fetchone()[0]})
+    plans = [p for p in config.plans() if (config.PLANS_DIR / f"{p['id']}.pdf").exists()]
+    hosp = {h["id"]: h["name"] for h in config.hospitals()}
+    combos = [(c, h, p) for c in PHRASES for h in hosp for p in plans]
+    rnd.shuffle(combos)
+    for code, hid, p in combos:
+        if sum(1 for x in out if x["kind"] == "oop") >= n_oop:
+            break
+        e = tools.estimate_out_of_pocket(code, hid, p["id"])
+        if "estimate" not in e:
+            continue
+        out.append({"kind": "oop", "type": "estimate", "plan_id": p["id"], "expected": e["estimate"]["patient_pays"],
+                    "question": f"What would I pay for {PHRASES[code]} at {hosp[hid]}? I haven't paid any of my "
+                                f"deductible this year."})
+    docs = yaml.safe_load((GOLD / "rag_questions.yaml").read_text())["questions"]
+    for i in range(n_doc):
+        p = plans[i % len(plans)]
+        out.append({"kind": "doc", "type": "plan_document", "plan_id": p["id"], "expected": None,
+                    "question": docs[(i * 7) % len(docs)]["q"]})
+    return out
+
+
+def score(q: dict, answer: str) -> bool | None:
+    if q["expected"] is None:
+        return None
+    if q["type"] == "cheapest_cash":
+        return first_hospital(answer) == q["expected"]
+    return mentions_amount(answer, float(q["expected"]))
+
+
+def contexts(tool_results: list) -> list[str]:
+    ctx = []
+    for t in tool_results:
+        if isinstance(t, dict):
+            for p in t.get("passages", []):
+                ctx.append(f"{p['text']} ({p['citation']})")
+            if t.get("plan_terms", {}).get("service_text"):
+                ctx.append(t["plan_terms"]["service_text"])
+    return ctx
+
+
+def run_ragas(samples: list[dict]) -> dict:
+    try:
+        from langchain_core.embeddings import Embeddings
+        from ragas import EvaluationDataset, evaluate
+        from ragas.embeddings import LangchainEmbeddingsWrapper
+        from ragas.llms import LangchainLLMWrapper
+        from ragas.metrics import Faithfulness, LLMContextPrecisionWithoutReference, ResponseRelevancy
+
+        from hpf.agent.llm import get_chat_model
+        from hpf.rag.embed import get_embedder
+
+        class BgeLC(Embeddings):
+            def __init__(self):
+                self.e = get_embedder()
+
+            def embed_documents(self, texts):
+                return self.e.embed_documents(texts).tolist()
+
+            def embed_query(self, text):
+                return self.e.embed_query(text).tolist()
+
+        ds = EvaluationDataset.from_list([s for s in samples if s["retrieved_contexts"]])
+        res = evaluate(ds, metrics=[Faithfulness(), ResponseRelevancy(), LLMContextPrecisionWithoutReference()],
+                       llm=LangchainLLMWrapper(get_chat_model()), embeddings=LangchainEmbeddingsWrapper(BgeLC()),
+                       show_progress=False, raise_exceptions=False)
+        df = res.to_pandas()
+        cols = [c for c in df.columns if c not in ("user_input", "response", "retrieved_contexts")]
+        return {"n": len(df), **{c: round(float(df[c].mean()), 3) for c in cols if df[c].dtype.kind == "f"}}
+    except Exception as e:  # RAGAS is best effort on a free judge with rate limits
+        return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
+async def main_async(args) -> dict:
+    qs = build_questions(args.price, args.oop, args.doc)
+    rows, stopped = [], None
+    async with (await mcp_tools_session()) if args.mcp else _null() as mcp_tools:
+        agent = Agent(mcp_tools or direct_tools())
+        for i, q in enumerate(qs):
+            if stopped:
+                break
+            for attempt in range(3):
+                try:
+                    r = await agent.aask(q["question"], plan_id=q["plan_id"], session_id=f"eval-{i}")
+                    break
+                except Exception as e:
+                    if is_quota_error(e) and attempt < 2:
+                        await asyncio.sleep(30 * (attempt + 1))
+                        continue
+                    stopped = f"{type(e).__name__}: {str(e)[:200]}"
+                    r = None
+                    break
+            if r is None:
+                break
+            b = fallback.answer(q["question"], plan_id=q["plan_id"])
+            u = r["usage"]
+            rows.append({**q, "answer": r["answer"], "correct": score(q, r["answer"]),
+                         "baseline_correct": score(q, b["answer"]),
+                         "cited": bool(re.search(r"data row \d+|page \d+", r["answer"], re.I)),
+                         "retried": bool(r["guard"].get("ungrounded")) or "couldn't verify" in r["answer"],
+                         "latency_s": r["latency_s"], "llm_calls": u["llm_calls"], "tools": u["tools_called"],
+                         "in_tokens": u["input_tokens"], "out_tokens": u["output_tokens"],
+                         "paid_cost_usd": paid_cost_usd(model_name(), u["input_tokens"], u["output_tokens"]),
+                         "contexts": contexts(r["tool_results"])})
+            print(f"[{i + 1}/{len(qs)}] {q['kind']:5} correct={rows[-1]['correct']} {r['latency_s']}s")
+            await asyncio.sleep(args.sleep)
+
+    def acc(kind, key):
+        xs = [x[key] for x in rows if x["kind"] == kind and x[key] is not None]
+        return round(sum(xs) / len(xs), 3) if xs else None
+
+    priced = [x for x in rows if x["paid_cost_usd"] is not None]
+    out = {"provider": provider(), "model": model_name(), "tools_via": "mcp" if args.mcp else "direct",
+           "questions": len(rows), "stopped_early": stopped,
+           "accuracy": {"price": acc("price", "correct"), "out_of_pocket": acc("oop", "correct")},
+           "baseline_accuracy": {"price": acc("price", "baseline_correct"),
+                                 "out_of_pocket": acc("oop", "baseline_correct")},
+           "citation_rate": round(sum(x["cited"] for x in rows) / max(len(rows), 1), 3),
+           "guardrail_retry_rate": round(sum(x["retried"] for x in rows) / max(len(rows), 1), 3),
+           "latency": lat([x["latency_s"] * 1000 for x in rows]),
+           "avg_llm_calls": round(sum(x["llm_calls"] for x in rows) / max(len(rows), 1), 2),
+           "avg_tokens": {"input": round(sum(x["in_tokens"] for x in rows) / max(len(rows), 1)),
+                          "output": round(sum(x["out_tokens"] for x in rows) / max(len(rows), 1))},
+           "cost_per_question_usd": {"free_tier": 0.0,
+                                     "paid_tier_equivalent": round(sum(x["paid_cost_usd"] for x in priced) /
+                                                                   len(priced), 5) if priced else None}}
+    if args.ragas:
+        out["ragas"] = run_ragas([{"user_input": x["question"], "response": x["answer"],
+                                   "retrieved_contexts": x["contexts"]} for x in rows if x["kind"] in ("doc", "oop")])
+    out["examples"] = [{k: x[k] for k in ("question", "answer", "correct", "expected")} for x in rows[:6]]
+    return out
+
+
+class _null:
+    async def __aenter__(self):
+        return None
+
+    async def __aexit__(self, *a):
+        return False
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--price", type=int, default=18)
+    ap.add_argument("--oop", type=int, default=12)
+    ap.add_argument("--doc", type=int, default=10)
+    ap.add_argument("--sleep", type=float, default=float(os.environ.get("HPF_EVAL_SLEEP", "6")))
+    ap.add_argument("--no-mcp", dest="mcp", action="store_false")
+    ap.add_argument("--no-ragas", dest="ragas", action="store_false")
+    args = ap.parse_args()
+    if not provider():
+        print("No LLM key set (GROQ_API_KEY or GOOGLE_API_KEY); skipping the agent evaluation.")
+        return 0
+    t0 = time.time()
+    out = asyncio.run(main_async(args))
+    out["runtime_s"] = round(time.time() - t0, 1)
+    p = write("agent.json", out)
+    print(p.read_text()[:3000])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,68 @@
+# Gold plan terms, read by hand from each plan's Summary of Benefits and Coverage (in-network column).
+# coinsurance is a fraction; deductible_applies: whether the in-network term says "after deductible"
+# (null = not checked, e.g. a plan with a $0 deductible). Page numbers are the SBC page of the row.
+plans:
+  trs_ac_hd:
+    deductible: 3400
+    oop_max: 8300
+    services:
+      primary_care:        {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 2}
+      specialist:          {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 2}
+      diagnostic_test:     {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 2}
+      imaging:             {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 2}
+      outpatient_surgery:  {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+      emergency_room:      {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+      hospital_stay:       {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+  trs_ac_primary:
+    deductible: 2500
+    oop_max: 8050
+    services:
+      primary_care:        {copay: 30,   coinsurance: null, deductible_applies: false, page: 2}
+      specialist:          {copay: 70,   coinsurance: null, deductible_applies: false, page: 2}
+      diagnostic_test:     {copay: null, coinsurance: null, deductible_applies: false, page: 2, no_charge: true}
+      imaging:             {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 2}
+      outpatient_surgery:  {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+      emergency_room:      {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+      hospital_stay:       {copay: null, coinsurance: 0.30, deductible_applies: true,  page: 4}
+  trs_ac_primary_plus:
+    deductible: 1200
+    oop_max: 6900
+    services:
+      primary_care:        {copay: 15,   coinsurance: null, deductible_applies: false, page: 2}
+      specialist:          {copay: 70,   coinsurance: null, deductible_applies: false, page: 2}
+      diagnostic_test:     {copay: null, coinsurance: null, deductible_applies: false, page: 2, no_charge: true}
+      imaging:             {copay: null, coinsurance: 0.20, deductible_applies: true,  page: 2}
+      outpatient_surgery:  {copay: null, coinsurance: 0.20, deductible_applies: true,  page: 4}
+      emergency_room:      {copay: null, coinsurance: 0.20, deductible_applies: true,  page: 4}
+      hospital_stay:       {copay: null, coinsurance: 0.20, deductible_applies: true,  page: 4}
+  trs_ac_2:
+    deductible: 1000
+    oop_max: 7900
+    services:
+      primary_care:        {copay: 20,   coinsurance: null, deductible_applies: false, page: 2}   # Tier 1
+      specialist:          {copay: 55,   coinsurance: null, deductible_applies: false, page: 2}   # Tier 1
+      diagnostic_test:     {copay: null, coinsurance: null, deductible_applies: false, page: 2, no_charge: true}
+      imaging:             {copay: null, coinsurance: 0.20, deductible_applies: true,  page: 2}
+      outpatient_surgery:  {copay: 150,  coinsurance: 0.20, deductible_applies: true,  page: 4}
+      emergency_room:      {copay: 250,  coinsurance: 0.20, deductible_applies: true,  page: 4}
+      hospital_stay:       {copay: 150,  coinsurance: 0.20, deductible_applies: true,  page: 4}   # per day, first 5 days
+  healthselect_inarea:
+    deductible: 0
+    oop_max: 8300
+    services:
+      primary_care:        {copay: 25,   coinsurance: null, deductible_applies: null,  page: 2}
+      specialist:          {copay: 40,   coinsurance: null, deductible_applies: null,  page: 2}
+      diagnostic_test:     {copay: null, coinsurance: 0.20, deductible_applies: null,  page: 2}
+      imaging:             {copay: 100,  coinsurance: 0.20, deductible_applies: null,  page: 2}
+      outpatient_surgery:  {copay: 100,  coinsurance: 0.20, deductible_applies: null,  page: 4}
+      emergency_room:      {copay: 150,  coinsurance: 0.20, deductible_applies: null,  page: 4}
+      hospital_stay:       {copay: 150,  coinsurance: 0.20, deductible_applies: null,  page: 4}   # per day
+# Query used for each service (the same phrasing the estimator uses).
+service_queries:
+  primary_care: "If you visit a health care provider's office or clinic: primary care visit to treat an injury or illness"
+  specialist: "If you visit a health care provider's office or clinic: specialist visit"
+  diagnostic_test: "If you have a test: diagnostic test (x-ray, blood work)"
+  imaging: "If you have a test: imaging (CT/PET scans, MRIs)"
+  outpatient_surgery: "If you have outpatient surgery: facility fee (e.g., ambulatory surgery center)"
+  emergency_room: "If you need immediate medical attention: emergency room care"
+  hospital_stay: "If you have a hospital stay: facility fee (e.g., hospital room)"

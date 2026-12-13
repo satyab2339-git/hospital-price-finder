@@ -1,0 +1,81 @@
+query,acceptable_codes
+scan of my knee with a magnet machine,73721
+they want an MRI of my ankle,73721
+picture of the brain using MRI no dye,70551
+brain MRI with and without contrast dye,70553
+CAT scan of my head after a fall,70450
+x-ray of my chest two pictures,71046
+CT of the lungs,71250
+scan to check for a blood clot in the lungs,71275
+MRI for lower back pain,72148
+MRI of my neck,72141
+x-ray of a broken wrist,73110
+twisted ankle x-ray,73610
+CT of my belly and pelvis with contrast for appendicitis,74177
+CT for a kidney stone,74176
+ultrasound of the gallbladder,76705
+thyroid ultrasound,76536
+kidney ultrasound,76770
+ultrasound at 20 weeks pregnant,76805
+first trimester baby ultrasound,76801
+yearly mammogram screening,77067|G0202
+mammogram because I found a lump in both breasts,77066
+bone density test for osteoporosis,77080
+EKG heart tracing,93000
+ultrasound of the heart,93306
+treadmill test for my heart,93015
+nuclear stress test,78452
+heart catheter procedure,93452
+ultrasound of the arteries in my neck,93880
+test for sleep apnea overnight,95810
+cholesterol blood test,80061
+diabetes A1C blood test,83036
+blood sugar test,82947
+complete blood count,85025|85027
+metabolic panel blood work,80053|80048
+thyroid blood test,84443
+prostate cancer blood test,84153
+urine test,81001|81003
+covid test,87635
+having my blood drawn,36415
+first appointment with a new doctor,99202|99203|99204|99205
+follow up visit with my doctor,99212|99213|99214|99215
+annual physical for a 45 year old,99386|99396
+annual physical exam age 30,99385|99395
+going to the emergency room for a bad injury,99284|99285|99283
+counseling session for an hour,90837
+45 minute therapy appointment,90834
+first visit with a psychiatrist,90791
+physical therapy evaluation,97161|97162
+physical therapy exercises,97110
+total knee replacement surgery,27447|470
+hip replacement,27130|470
+arthroscopic surgery for a torn meniscus,29881
+ACL tear surgery,29888
+rotator cuff repair,29827
+gallbladder removal surgery,47562
+hernia repair in the groin,49505|49650
+appendix removal,44970
+colonoscopy to remove polyps,45385
+colonoscopy with biopsy,45380
+routine screening colonoscopy,G0121|45378
+upper endoscopy,43235|43239
+removing tonsils in an adult,42826
+tonsils out for my 6 year old,42820
+cataract surgery,66984
+steroid shot in my knee,20610
+epidural injection for back pain,62322|64483
+stitches for a cut,12001
+draining an abscess,10060
+c-section,59510|766
+giving birth vaginally,59400|807
+hysterectomy,58571|743
+prostate biopsy,55700
+robotic prostate removal,55866
+spinal fusion of the lower back,460
+hospital stay for pneumonia,194
+admitted for heart failure,291
+cardiac stent placement,247
+care for a healthy newborn,795
+toradol injection,J1885
+antibiotic shot of rocephin,J0696

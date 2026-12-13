@@ -1,0 +1,24 @@
+# Plain-language questions asked of every plan's SBC. A chunk is relevant when it belongs to the
+# plan and its service/question/event text matches `relevant` (regex, case-insensitive). Labels
+# come from the document structure, not from any retriever.
+questions:
+  - {q: "What is my deductible?", relevant: "overall deductible"}
+  - {q: "What's the most I would have to pay in a year?", relevant: "out-of-pocket limit for this plan"}
+  - {q: "Do I need a referral to see a specialist?", relevant: "referral to see a specialist"}
+  - {q: "Is anything covered before I meet my deductible?", relevant: "covered before you meet your deductible"}
+  - {q: "How much is a regular doctor visit when I'm sick?", relevant: "primary care visit"}
+  - {q: "What does it cost to see a cardiologist?", relevant: "specialist visit"}
+  - {q: "What do I pay for blood work or an x-ray?", relevant: "diagnostic test"}
+  - {q: "How much will an MRI or CT scan cost me?", relevant: "imaging"}
+  - {q: "What do I pay for same-day surgery at a surgery center?", relevant: "ambulatory surgery center"}
+  - {q: "How much is a trip to the ER?", relevant: "emergency room care"}
+  - {q: "Is an ambulance covered?", relevant: "emergency medical transportation"}
+  - {q: "What does urgent care cost?", relevant: "urgent care"}
+  - {q: "What do I pay if I'm admitted to the hospital overnight?", relevant: "hospital room"}
+  - {q: "How much are generic prescriptions?", relevant: "generic drugs"}
+  - {q: "What do I pay for therapy for anxiety or depression?", relevant: "mental health.*outpatient|outpatient services"}
+  - {q: "What does it cost to have a baby at the hospital?", relevant: "childbirth/delivery facility"}
+  - {q: "Are annual checkups and vaccines free?", relevant: "preventive care"}
+  - {q: "Is physical therapy covered?", relevant: "rehabilitation services"}
+  - {q: "Does the plan cover glasses for my child?", relevant: "children.s glasses"}
+  - {q: "Is a skilled nursing facility covered?", relevant: "skilled nursing"}
