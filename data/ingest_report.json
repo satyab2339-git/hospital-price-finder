@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T21:07:17.281892+00:00",
+  "generated_at": "2026-12-13T21:11:38.126737+00:00",
   "hospitals": [
     {
       "id": "parkland",
@@ -42,14 +42,6 @@
       "status": "ok"
     },
     {
-      "id": "thr_dallas",
-      "name": "Texas Health Presbyterian Hospital Dallas",
-      "mrf_url": "https://thrpricetransparency01.blob.core.windows.net/mrf/751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv",
-      "discovered_via": "cms-hpt.txt",
-      "status": "error",
-      "error": "RemoteProtocolError: peer closed connection without sending complete message body (received 1866465280 bytes, expected 2230408583)"
-    },
-    {
       "id": "bumc",
       "name": "Baylor University Medical Center",
       "mrf_url": "https://wadcdn.azureedge.net/bswhealth/com/siteassets/pricing-transparency/751837454_baylor-university-medical-center_standardcharges.csv",
@@ -90,15 +82,47 @@
       "status": "ok"
     },
     {
+      "id": "thr_dallas",
+      "name": "Texas Health Presbyterian Hospital Dallas",
+      "mrf_url": "https://thrpricetransparency01.blob.core.windows.net/mrf/751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv",
+      "discovered_via": "cms-hpt.txt",
+      "download_seconds": 40.6,
+      "parse_seconds": 19.4,
+      "source_file": "751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv",
+      "file_bytes": 2230408583,
+      "layout": "csv-tall",
+      "template_version": "3.0.0",
+      "last_updated_on": "2026-04-15",
+      "hospital_name_in_file": "Texas Health Presbyterian Hospital Dallas ",
+      "records_scanned": 8350874,
+      "rows_kept": 22586,
+      "warnings": [],
+      "codes_found": 135,
+      "payers_found": 19,
+      "status": "ok"
+    },
+    {
       "id": "medical_city_dallas",
       "name": "Medical City Dallas",
-      "mrf_url": null,
+      "mrf_url": "https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/62-1682198_MEDICAL-CITY-DALLAS_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2F9NpMuCoRStjTb2bhIy9Y6LM%3D",
       "discovered_via": "fallback",
-      "status": "error",
-      "error": "RuntimeError: no machine-readable file URL found"
+      "download_seconds": 65.0,
+      "parse_seconds": 10.0,
+      "source_file": "62-1682198_MEDICAL-CITY-DALLAS_standardcharges.json",
+      "file_bytes": 856808540,
+      "layout": "json",
+      "template_version": "3.0.0",
+      "last_updated_on": "2026-09-01",
+      "hospital_name_in_file": "MEDICAL CITY DALLAS",
+      "records_scanned": 394806,
+      "rows_kept": 35092,
+      "warnings": [],
+      "codes_found": 131,
+      "payers_found": 56,
+      "status": "ok"
     }
   ],
-  "total_rows": 82508,
-  "total_bytes_parsed": 3172425237,
-  "total_records_scanned": 10301825
+  "total_rows": 140186,
+  "total_bytes_parsed": 6259642360,
+  "total_records_scanned": 19047505
 }
