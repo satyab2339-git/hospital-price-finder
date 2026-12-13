@@ -47,66 +47,117 @@ class Chunk:
 def _clean(s) -> str:
     if s is None:
         return ""
-    s = str(s).replace("’", "'").replace("", "-").replace("•", "-")
-    s = re.sub(r"(?<=\w)-\n(?=\w)", "", s)
+    s = str(s).replace("\u2019", "'").replace("\uf0b7", "-").replace("\u2022", "-").replace("-\n", "-")
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _is_header_row(cells: list[str]) -> bool:
-    j = " ".join(cells).lower()
-    return ("important questions" in j and "answers" in j) or "common medical event" in j or (
-        "network provider" in j and "you will pay" in j and not any(re.search(r"\$|%|no charge|not covered", c.lower()) for c in cells))
+def _drop_empty_columns(rows: list[list[str]]) -> list[list[str]]:
+    if not rows:
+        return rows
+    width = max(len(r) for r in rows)
+    rows = [r + [""] * (width - len(r)) for r in rows]
+    keep = [j for j in range(width) if any(r[j] for r in rows)]
+    return [[r[j] for j in keep] for r in rows]
+
+
+COST_CELL = re.compile(r"\$\s?\d|\d\s?%|no charge|not covered|copay|coinsurance|deductible does not apply|"
+                       r"see limitations", re.I)
+
+
+def _service_text(f: dict) -> str:
+    t = f"{f['event']}: {f['service']}. In-network provider, you pay: {f['in_network']}."
+    if f.get("out_of_network"):
+        t += f" Out-of-network provider, you pay: {f['out_of_network']}."
+    if f.get("limitations"):
+        t += f" Limitations and exceptions: {f['limitations']}"
+    return t
 
 
 def _rows_from_table(table: list[list], page_no: int, plan_id: str, plan_name: str, state: dict) -> list[Chunk]:
     out: list[Chunk] = []
-    for raw in table:
-        cells = [_clean(c) for c in raw]
-        if not any(cells) or _is_header_row(cells):
-            j = " ".join(cells).lower()
-            if "important questions" in j:
-                state["mode"] = "questions"
-            elif "common medical event" in j or "services you may need" in j:
-                state["mode"] = "services"
-            continue
+    rows = _drop_empty_columns([[_clean(c) for c in r] for r in table])
+    pending: list[str] = []
+
+    def flush_pending():
+        if pending:
+            txt = " ".join(pending)
+            if len(txt.split()) >= 5:
+                out.append(Chunk(plan_id, plan_name, page_no, state.get("section", "Important Questions"), "prose", txt))
+            pending.clear()
+
+    i = 0
+    while i < len(rows):
+        cells = rows[i]
+        joined = " ".join(cells).lower()
         nonempty = [c for c in cells if c]
-        first = cells[0]
-        if first.endswith("?") or (state.get("mode") == "questions" and len(nonempty) >= 2 and "?" in first):
+        if "services you may" in joined and ("what you will pay" in joined or "medical event" in joined or "common" in joined):
+            flush_pending()
+            nxt = " ".join(rows[i + 1]).lower() if i + 1 < len(rows) else ""
+            both = joined + " " + nxt
+            state["pay_cols"] = 2 if re.search(r"out-of-network|non-network|out of network", both) else 1
+            state["mode"] = "services"
+            state["section"] = "What You Will Pay"
+            skip_sub = i + 1 < len(rows) and not COST_CELL.search(nxt) and re.search(r"network|provider|you will pay|medical event|information", nxt)
+            i += 2 if skip_sub else 1
+            continue
+        if "important questions" in joined and "answers" in joined:
+            flush_pending()
             state["mode"] = "questions"
-            q, a = first, (cells[1] if len(cells) > 1 else "")
-            why = " ".join(cells[2:]).strip()
+            state["section"] = "Important Questions"
+            i += 1
+            continue
+        if not nonempty:
+            i += 1
+            continue
+        if state.get("mode") == "services" and not (nonempty[0].endswith("?") and len(nonempty) >= 2):
+            flush_pending()
+            cost_idx = [j for j, x in enumerate(nonempty) if COST_CELL.search(x)]
+            if not cost_idx or cost_idx[0] == 0:
+                # continuation line (wrapped service name or limitations text)
+                if out and out[-1].kind == "service":
+                    prev = out[-1]
+                    extra = " ".join(nonempty)
+                    if not cost_idx and len(nonempty) == 1 and len(extra.split()) <= 4 and not prev.fields["limitations"]:
+                        prev.fields["service"] = (prev.fields["service"] + " " + extra).strip()
+                    else:
+                        prev.fields["limitations"] = (prev.fields.get("limitations", "") + " " + extra).strip()
+                    prev.text = _service_text(prev.fields)
+                elif re.match(r"^if you ", nonempty[0].lower()):
+                    state["event"] = nonempty[0]
+                i += 1
+                continue
+            k = cost_idx[0]
+            service = nonempty[k - 1]
+            if k >= 2:
+                state["event"] = " ".join(nonempty[:k - 1])
+            inn = nonempty[k]
+            rest = nonempty[k + 1:]
+            oon = ""
+            if rest and re.match(r"^(\$|\d|no charge|not covered|facility charges|tier \d|deductible)", rest[0], re.I):
+                oon, rest = rest[0], rest[1:]
+            if re.search(r"total example cost|would pay is|cciio|www\.|^\d-\d{3}", service, re.I):
+                out.append(Chunk(plan_id, plan_name, page_no, "Coverage Examples", "prose", " ".join(nonempty)))
+                i += 1
+                continue
+            f = {"event": state.get("event", ""), "service": service, "in_network": inn, "out_of_network": oon,
+                 "limitations": " ".join(rest)}
+            out.append(Chunk(plan_id, plan_name, page_no, f"What You Will Pay: {f['event']}" if f["event"] else "What You Will Pay",
+                             "service", _service_text(f), f))
+            i += 1
+            continue
+        first = nonempty[0]
+        if len(nonempty) >= 2 and first.endswith("?"):
+            flush_pending()
+            state["mode"] = "questions"
+            q, a = first, nonempty[1]
+            why = " ".join(nonempty[2:])
             text = f"Important question: {q} Answer: {a}" + (f" Why this matters: {why}" if why else "")
             out.append(Chunk(plan_id, plan_name, page_no, "Important Questions", "question", text,
                              {"question": q, "answer": a}))
-            continue
-        if state.get("mode") == "services" or re.match(r"^if you ", first.lower()) or len(cells) >= 5:
-            state["mode"] = "services"
-            # template columns: event | service | in-network | out-of-network | limitations
-            if len(cells) >= 5:
-                event, service, inn, oon, lim = cells[0], cells[1], cells[2], cells[3], " ".join(cells[4:])
-            elif len(cells) == 4:
-                event, service, inn, oon, lim = "", cells[0], cells[1], cells[2], cells[3]
-            else:
-                event, service, inn, oon, lim = "", cells[0], cells[1] if len(cells) > 1 else "", "", cells[2] if len(cells) > 2 else ""
-            if event:
-                state["event"] = event
-            event = state.get("event", "")
-            if not service and not inn:
-                continue
-            if not service and out and out[-1].kind == "service":  # continuation of the previous row
-                prev = out[-1]
-                prev.fields["limitations"] = (prev.fields.get("limitations", "") + " " + lim).strip()
-                prev.text += " " + lim
-                continue
-            text = (f"Common medical event: {event}. Service: {service}. In-network provider (you pay): {inn}. "
-                    f"Out-of-network provider (you pay): {oon}." + (f" Limitations and exceptions: {lim}" if lim else ""))
-            out.append(Chunk(plan_id, plan_name, page_no, f"Common Medical Event: {event}" if event else "Services",
-                             "service", text, {"event": event, "service": service, "in_network": inn,
-                                               "out_of_network": oon, "limitations": lim}))
-            continue
-        text = " ".join(nonempty)
-        if len(text.split()) >= 6:
-            out.append(Chunk(plan_id, plan_name, page_no, state.get("section", "Table"), "prose", text))
+        else:
+            pending.append(" ".join(nonempty))
+        i += 1
+    flush_pending()
     return out
 
 
@@ -150,7 +201,10 @@ def chunk_pdf(path: Path, plan_id: str, plan_name: str) -> list[Chunk]:
     state: dict = {}
     with pdfplumber.open(path) as pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
-            tables = page.find_tables(table_settings={"vertical_strategy": "lines", "horizontal_strategy": "lines"})
+            tables = page.find_tables()
+            tables = [t for t in tables if not any(
+                o is not t and o.bbox[0] - 2 <= t.bbox[0] and o.bbox[1] - 2 <= t.bbox[1] and t.bbox[2] <= o.bbox[2] + 2
+                and t.bbox[3] <= o.bbox[3] + 2 and (o.bbox != t.bbox or tables.index(o) < tables.index(t)) for o in tables)]
             for t in tables:
                 chunks += _rows_from_table(t.extract(), page_no, plan_id, plan_name, state)
             bboxes = [t.bbox for t in tables]

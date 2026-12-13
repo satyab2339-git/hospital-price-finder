@@ -54,9 +54,10 @@ def parse_cost_share(text: str) -> CostShare:
     # Only read the first clause (before ';' or 'for out-of-network'), which is the in-network term.
     head = re.split(r";|\bfor (?:non-?|out[- ]of[- ])network\b", t, maxsplit=1, flags=re.I)[0]
     hl = head.lower()
-    m = re.search(r"\$\s?([0-9][0-9,]*(?:\.\d{2})?)\s*(?:copay|co-pay|per visit|/visit|per admission|per day|copayment)", hl)
-    if m:
-        cs.copay = _money(m.group(1))
+    if re.search(r"copay|co-pay|per visit|/visit|per admission|/day", hl):
+        m = MONEY.search(head)
+        if m:
+            cs.copay = _money(m.group(1))
     p = re.search(r"(\d{1,3})\s?%\s*(?:coinsurance|co-insurance)?", hl)
     if p:
         cs.coinsurance = int(p.group(1)) / 100

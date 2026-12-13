@@ -87,7 +87,7 @@ def estimate_out_of_pocket(code: str, hospital: str, plan_id: str, deductible_al
     if not plan:
         return {"error": f"Unknown plan '{plan_id}'. Use list_plans."}
     hid = hids[0]
-    allowed = db.allowed_amount(entry["code"], hid, plan["payer"])
+    allowed = db.allowed_amount(entry["code"], hid, plan["payer"], plan_contains=plan.get("rate_plan_hint"))
     terms = benefits.plan_terms(get_retriever(), plan_id,
                                 benefits.sbc_service_query(entry["code"], entry["code_type"], entry["category"],
                                                            entry["plain_name"]))

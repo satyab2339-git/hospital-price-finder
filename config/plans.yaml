@@ -2,28 +2,36 @@
 # All are public documents for large Texas public-employer plans administered by
 # Blue Cross and Blue Shield of Texas, so they line up with the BCBSTX negotiated
 # rates in the hospital files.
+# rate_plan_hint picks the insurer's matching contract in the hospital file (BCBSTX PPO rates are
+# the closest public proxy for these self-funded employer PPO plans).
 plans:
   - id: trs_ac_hd
     name: TRS-ActiveCare HD (2026-27)
     payer: Blue Cross Blue Shield of Texas
+    rate_plan_hint: PPO
     url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-hd-2026-27.pdf
   - id: trs_ac_primary
     name: TRS-ActiveCare Primary (2026-27)
     payer: Blue Cross Blue Shield of Texas
+    rate_plan_hint: PPO
     url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-prim-2026-27.pdf
   - id: trs_ac_primary_plus
     name: TRS-ActiveCare Primary+ (2026-27)
     payer: Blue Cross Blue Shield of Texas
+    rate_plan_hint: PPO
     url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-prim+-2026-27.pdf
   - id: trs_ac_2
     name: TRS-ActiveCare 2 (2026-27)
     payer: Blue Cross Blue Shield of Texas
+    rate_plan_hint: PPO
     url: https://www.bcbstx.com/trsactivecare/pdf/trs-ac-sbc-2-2026-27.pdf
   - id: healthselect_inarea
     name: HealthSelect of Texas In-Area (PY26)
     payer: Blue Cross Blue Shield of Texas
+    rate_plan_hint: PPO
     url: https://healthselect.bcbstx.com/pdf/py26-sbc-inarea.pdf
-  - id: ut_select_ooa
-    name: UT SELECT Out-of-Area Network (FY2027)
+  - id: ut_select_ppo
+    name: UT SELECT PPO Network (FY2027)
     payer: Blue Cross Blue Shield of Texas
-    url: https://www.utsystem.edu/sites/default/files/documents/publication/2026/out-of-area-network-summary-of-benefits-and-coverage/sbc-ooa-fy2027.pdf
+    rate_plan_hint: PPO
+    url: https://www.utsystem.edu/sites/default/files/documents/publication/2026/ppo-network-summary-of-benefits-and-coverage/sbc-ppo-fy2027.pdf

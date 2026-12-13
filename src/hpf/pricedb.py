@@ -100,7 +100,13 @@ class PriceDB:
     # ------------------------------------------------------------------ prices
     def price_summary(self, code: str, payer: str | None = None, hospital_ids: list[str] | None = None,
                       setting: str | None = None, plan_contains: str | None = None) -> list[dict]:
-        """One line per hospital: gross, cash, payer's negotiated price range, with citations."""
+        """One line per hospital: gross, cash, payer's negotiated price range, with citations.
+
+        Hospital files list several line items per code (left/right side, professional fee, ...).
+        We use the facility line: professional-component rows (modifier 26) are excluded and, per
+        contract, the largest line item is taken. Then we summarise across the payer's contracts.
+        Outpatient (or "both") rates are used for CPT/HCPCS codes and inpatient rates for DRGs.
+        """
         payer = self.resolve_payer(payer) if payer else None
         rows = self.q("""
             WITH base AS (
@@ -111,34 +117,49 @@ class PriceDB:
                      p.negotiated_dollar IS NULL AND p.negotiated_percentage IS NOT NULL AS neg_derived
               FROM prices p JOIN hospitals h USING (hospital_id)
               WHERE p.code = ? AND (? IS NULL OR p.hospital_id IN (SELECT unnest(?::VARCHAR[])))
-                AND (? IS NULL OR p.setting = ? OR p.setting = 'both' OR p.setting IS NULL)
+                AND coalesce(p.modifiers, '') NOT LIKE '%26%'
+                AND (p.setting IS NULL OR p.setting = 'both' OR p.setting =
+                     coalesce(?, CASE WHEN p.code_type = 'MS-DRG' THEN 'inpatient' ELSE 'outpatient' END))
+            ), line AS (   -- the facility line item: highest gross charge
+              SELECT *, row_number() OVER (PARTITION BY hospital_id ORDER BY gross_charge DESC NULLS LAST,
+                                           discounted_cash DESC NULLS LAST, source_row) AS rk
+              FROM base WHERE gross_charge IS NOT NULL OR discounted_cash IS NOT NULL
             ), chg AS (
-              SELECT hospital_id, any_value(hospital_name) AS hospital_name,
-                     arg_min(description, source_row) AS description,
-                     median(gross_charge) AS gross_charge, median(discounted_cash) AS cash_price,
-                     min(min_charge) AS deidentified_min, max(max_charge) AS deidentified_max,
-                     arg_min(source_file, source_row) AS source_file, min(source_row) AS first_row,
-                     count(DISTINCT payer) AS payer_count
-              FROM base GROUP BY hospital_id
-            ), neg AS (
-              SELECT hospital_id, min(neg_amt) AS payer_low, median(neg_amt) AS payer_median, max(neg_amt) AS payer_high,
-                     count(*) AS payer_rows, bool_or(neg_derived) AS any_derived,
-                     arg_min(source_row, neg_amt) AS payer_row_low, string_agg(DISTINCT plan_raw, '; ') AS plans
-              FROM base
-              WHERE ? IS NOT NULL AND payer = ? AND neg_amt IS NOT NULL
+              SELECT b.hospital_id, any_value(b.hospital_name) AS hospital_name,
+                     coalesce(any_value(l.description), any_value(b.description)) AS description, any_value(l.gross_charge) AS gross_charge,
+                     any_value(l.discounted_cash) AS cash_price, min(b.min_charge) AS deidentified_min,
+                     max(b.max_charge) AS deidentified_max, coalesce(any_value(l.source_file), any_value(b.source_file)) AS source_file,
+                     coalesce(any_value(l.source_row), min(b.source_row)) AS first_row, count(DISTINCT b.payer) AS payer_count
+              FROM base b LEFT JOIN (SELECT * FROM line WHERE rk = 1) l USING (hospital_id)
+              GROUP BY b.hospital_id
+            ), hmed AS (   -- all payers' rates for this code at this hospital, for an outlier floor
+              SELECT hospital_id, median(neg_amt) AS med FROM base WHERE neg_amt > 0 GROUP BY hospital_id
+            ), per_contract AS (
+              SELECT hospital_id, plan_raw, max(neg_amt) AS amt, bool_or(neg_derived) AS derived,
+                     arg_max(source_row, neg_amt) AS row
+              FROM base JOIN hmed USING (hospital_id)
+              -- drop implausible rates (e.g. a relative weight or per-unit factor stored as dollars)
+              WHERE ? IS NOT NULL AND payer = ? AND neg_amt IS NOT NULL AND neg_amt >= 0.1 * hmed.med
                 AND (? IS NULL OR plan_raw ILIKE '%' || ? || '%')
-              GROUP BY hospital_id
+              GROUP BY hospital_id, plan_raw
+            ), neg AS (
+              SELECT hospital_id, min(amt) AS payer_low, median(amt) AS payer_median, max(amt) AS payer_high,
+                     count(*) AS payer_rows, bool_or(derived) AS any_derived,
+                     arg_min(row, abs(amt - (SELECT median(amt) FROM per_contract pc2
+                                             WHERE pc2.hospital_id = per_contract.hospital_id))) AS payer_row_mid,
+                     string_agg(DISTINCT plan_raw, '; ') AS plans
+              FROM per_contract GROUP BY hospital_id
             )
             SELECT chg.*, neg.payer_low, neg.payer_median, neg.payer_high, neg.payer_rows, neg.any_derived,
-                   neg.payer_row_low, neg.plans
+                   neg.payer_row_mid, neg.plans
             FROM chg LEFT JOIN neg USING (hospital_id)
             ORDER BY coalesce(neg.payer_median, chg.cash_price, chg.gross_charge) NULLS LAST
-        """, [code, hospital_ids, hospital_ids, setting, setting, payer, payer, plan_contains, plan_contains])
+        """, [code, hospital_ids, hospital_ids, setting, payer, payer, plan_contains, plan_contains])
         for r in rows:
             r["payer"] = payer
             r["citation"] = f"{r['source_file']}, data row {r['first_row']}"
-            if r.get("payer_row_low"):
-                r["payer_citation"] = f"{r['source_file']}, data row {r['payer_row_low']}"
+            if r.get("payer_row_mid"):
+                r["payer_citation"] = f"{r['source_file']}, data row {r['payer_row_mid']}"
             for k in list(r):
                 if isinstance(r[k], float):
                     r[k] = round(r[k], 2)
