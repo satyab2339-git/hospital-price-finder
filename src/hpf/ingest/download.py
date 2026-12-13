@@ -20,16 +20,35 @@ def _safe_url(url: str) -> str:
     return urlunsplit((p.scheme, p.netloc, quote(p.path, safe="/%+"), p.query, p.fragment))
 
 
-def download(url: str, dest_dir: Path, name: str) -> Path:
+def download(url: str, dest_dir: Path, name: str, attempts: int = 5) -> Path:
+    """Stream to disk; on a dropped connection resume with an HTTP Range request."""
+    import time
     dest_dir.mkdir(parents=True, exist_ok=True)
     tmp = dest_dir / f"{name}.part"
-    with httpx.stream("GET", _safe_url(url), follow_redirects=True, timeout=httpx.Timeout(60, read=300),
-                      headers={"User-Agent": UA}) as r:
-        r.raise_for_status()
-        with open(tmp, "wb") as f:
-            for chunk in r.iter_bytes(1 << 20):
-                f.write(chunk)
-    return unpack(tmp, dest_dir, name)
+    tmp.unlink(missing_ok=True)
+    for attempt in range(1, attempts + 1):
+        have = tmp.stat().st_size if tmp.exists() else 0
+        headers = {"User-Agent": UA}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        try:
+            with httpx.stream("GET", _safe_url(url), follow_redirects=True, timeout=httpx.Timeout(60, read=300),
+                              headers=headers) as r:
+                if r.status_code == 429 or r.status_code >= 500:
+                    raise httpx.HTTPStatusError(f"HTTP {r.status_code}", request=r.request, response=r)
+                r.raise_for_status()
+                mode = "ab" if have and r.status_code == 206 else "wb"
+                with open(tmp, mode) as f:
+                    for chunk in r.iter_bytes(1 << 20):
+                        f.write(chunk)
+            return unpack(tmp, dest_dir, name)
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            if attempt == attempts:
+                raise
+            log.warning("%s: download attempt %d failed (%s); resuming from %d bytes", name, attempt, e,
+                        tmp.stat().st_size if tmp.exists() else 0)
+            time.sleep(10 * attempt)
+    raise RuntimeError("unreachable")
 
 
 def sniff(path: Path) -> str:

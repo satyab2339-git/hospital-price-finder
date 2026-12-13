@@ -60,6 +60,6 @@ hospitals:
     zip: "75230"
     cms_hpt: https://medicalcityhealthcare.com/cms-hpt.txt
     location_match: medical city dallas
-    # The HCA blob URL carries a signed token that rotates, so discovery is the primary path.
-    fallback_url: null
+    # Published HCA blob URL (shared-access policy link from the hospital's price page).
+    fallback_url: "https://stctrprodsnsvc00455826e6.blob.core.windows.net/pt-final-posting-files/62-1682198_MEDICAL-CITY-DALLAS_standardcharges.json?si=dpx-pt-json-access-policy&spr=https&sv=2026-02-06&sr=c&sig=ks%2BgfAjyEHlZmeP2PYJ%2F9NpMuCoRStjTb2bhIy9Y6LM%3D"
     source_page: https://medicalcityhealthcare.com/patient-resources/patient-financial-resources/pricing-transparency-cms-required-file-of-standard-charges

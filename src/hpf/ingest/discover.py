@@ -55,7 +55,13 @@ def discover(hospital: dict, client: httpx.Client | None = None) -> tuple[str | 
     own = client is None
     client = client or httpx.Client(follow_redirects=True, timeout=60, headers={"User-Agent": UA})
     try:
+        import time
         r = client.get(hospital["cms_hpt"])
+        for wait in (15, 45):  # some sites rate-limit automated clients
+            if r.status_code not in (429, 503):
+                break
+            time.sleep(wait)
+            r = client.get(hospital["cms_hpt"])
         if r.status_code == 200 and "mrf-url" in r.text.lower():
             hit = match_location(parse_cms_hpt(r.text), hospital["location_match"])
             if hit:

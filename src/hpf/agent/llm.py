@@ -1,0 +1,52 @@
+"""Free-tier chat model: Groq (Llama 3.3 70B) or Google Gemini, chosen by which key is set."""
+from __future__ import annotations
+
+import os
+
+# USD per 1M tokens on the providers' *paid* tiers, used only to report what a question would cost
+# at scale. The demo itself runs on the free tier and costs $0.
+PAID_PRICE_PER_M = {
+    "llama-3.3-70b-versatile": (0.59, 0.79),
+    "gemini-2.5-flash": (0.30, 2.50),
+}
+
+
+def provider() -> str | None:
+    if os.environ.get("GROQ_API_KEY"):
+        return "groq"
+    if os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY"):
+        return "gemini"
+    return None
+
+
+def model_name() -> str | None:
+    p = provider()
+    if p == "groq":
+        return os.environ.get("HPF_GROQ_MODEL", "llama-3.3-70b-versatile")
+    if p == "gemini":
+        return os.environ.get("HPF_GEMINI_MODEL", "gemini-2.5-flash")
+    return None
+
+
+def get_chat_model():
+    p = provider()
+    if p == "groq":
+        from langchain_groq import ChatGroq
+        return ChatGroq(model=model_name(), temperature=0, max_retries=1, timeout=60)
+    if p == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        return ChatGoogleGenerativeAI(model=model_name(), temperature=0, google_api_key=key, max_retries=1)
+    return None
+
+
+def is_quota_error(e: Exception) -> bool:
+    s = f"{type(e).__name__} {e}".lower()
+    return any(w in s for w in ("rate limit", "ratelimit", "429", "quota", "resource_exhausted", "too many requests"))
+
+
+def paid_cost_usd(model: str | None, in_tok: int, out_tok: int) -> float | None:
+    if model not in PAID_PRICE_PER_M:
+        return None
+    pi, po = PAID_PRICE_PER_M[model]
+    return round((in_tok * pi + out_tok * po) / 1e6, 6)
