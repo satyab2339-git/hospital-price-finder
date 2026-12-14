@@ -68,6 +68,7 @@ jobs:
         run: python eval/run_offline.py --only plan_terms --only estimates
       - name: Agent evaluation (LLM + RAGAS)
         if: github.event.inputs.agent != 'false'
+        timeout-minutes: 60
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

@@ -22,7 +22,7 @@ DRG_RE = re.compile(r"\b(?:ms-?)?drg\s*#?\s*(\d{1,3})\b", re.I)
 
 
 # Chosen on eval/gold/code_queries.csv (see eval/results/RESULTS.md); overridable for ablations.
-CODE_SEARCH_MODE = os.environ.get("HPF_CODE_SEARCH_MODE", "hybrid")
+CODE_SEARCH_MODE = os.environ.get("HPF_CODE_SEARCH_MODE", "vector")
 CODE_BM25_WEIGHT = float(os.environ.get("HPF_CODE_BM25_WEIGHT", "1.0"))
 
 

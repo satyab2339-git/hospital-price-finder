@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import random
 import re
@@ -19,7 +20,7 @@ import time
 import duckdb
 import yaml
 
-from common import GOLD, lat, mentions_amount, write
+from common import GOLD, RESULTS, lat, mentions_amount, write
 from hpf import config, tools
 from hpf.agent import fallback
 from hpf.agent.graph import Agent, direct_tools, mcp_tools_session
@@ -110,15 +111,26 @@ def run_ragas(samples: list[dict]) -> dict:
             def embed_query(self, text):
                 return self.e.embed_query(text).tolist()
 
-        ds = EvaluationDataset.from_list([s for s in samples if s["retrieved_contexts"]])
-        res = evaluate(ds, metrics=[Faithfulness(), ResponseRelevancy(), LLMContextPrecisionWithoutReference()],
-                       llm=LangchainLLMWrapper(get_chat_model()), embeddings=LangchainEmbeddingsWrapper(BgeLC()),
+        from ragas.run_config import RunConfig
+
+        ds = EvaluationDataset.from_list([{**s, "retrieved_contexts": s["retrieved_contexts"][:5]}
+                                          for s in samples if s["retrieved_contexts"]])
+        # The judge runs on a different free model than the agent, so it has its own daily token budget.
+        judge = get_chat_model(model=os.environ.get("HPF_RAGAS_MODEL", "openai/gpt-oss-20b"))
+        res = evaluate(ds, metrics=[Faithfulness(), ResponseRelevancy(strictness=1), LLMContextPrecisionWithoutReference()],
+                       llm=LangchainLLMWrapper(judge), embeddings=LangchainEmbeddingsWrapper(BgeLC()),
+                       run_config=RunConfig(max_workers=2, max_retries=6, max_wait=90, timeout=180),
                        show_progress=False, raise_exceptions=False)
         df = res.to_pandas()
         cols = [c for c in df.columns if c not in ("user_input", "response", "retrieved_contexts")]
         return {"n": len(df), **{c: round(float(df[c].mean()), 3) for c in cols if df[c].dtype.kind == "f"}}
     except Exception as e:  # RAGAS is best effort on a free judge with rate limits
         return {"error": f"{type(e).__name__}: {e}"[:300]}
+
+
+def ragas_from_rows(rows: list[dict]) -> dict:
+    return run_ragas([{"user_input": x["question"], "response": x["answer"], "retrieved_contexts": x["contexts"]}
+                      for x in rows if x["kind"] in ("doc", "oop")])
 
 
 async def main_async(args) -> dict:
@@ -152,8 +164,11 @@ async def main_async(args) -> dict:
                          "in_tokens": u["input_tokens"], "out_tokens": u["output_tokens"],
                          "paid_cost_usd": paid_cost_usd(model_name(), u["input_tokens"], u["output_tokens"]),
                          "contexts": contexts(r["tool_results"])})
-            print(f"[{i + 1}/{len(qs)}] {q['kind']:5} correct={rows[-1]['correct']} {r['latency_s']}s")
-            await asyncio.sleep(args.sleep)
+            print(f"[{i + 1}/{len(qs)}] {q['kind']:5} correct={rows[-1]['correct']} {r['latency_s']}s "
+                  f"{u['input_tokens'] + u['output_tokens']} tokens", flush=True)
+            # stay under the free tier's tokens-per-minute limit
+            budget_s = (u["input_tokens"] + u["output_tokens"]) / args.tpm * 60
+            await asyncio.sleep(max(args.sleep, budget_s - r["latency_s"]))
 
     def acc(kind, key):
         xs = [x[key] for x in rows if x["kind"] == kind and x[key] is not None]
@@ -174,9 +189,12 @@ async def main_async(args) -> dict:
            "cost_per_question_usd": {"free_tier": 0.0,
                                      "paid_tier_equivalent": round(sum(x["paid_cost_usd"] for x in priced) /
                                                                    len(priced), 5) if priced else None}}
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    with open(RESULTS / "agent_rows.jsonl", "w") as fh:  # lets RAGAS be re-run without asking the LLM again
+        for x in rows:
+            fh.write(json.dumps(x, default=str) + "\n")
     if args.ragas:
-        out["ragas"] = run_ragas([{"user_input": x["question"], "response": x["answer"],
-                                   "retrieved_contexts": x["contexts"]} for x in rows if x["kind"] in ("doc", "oop")])
+        out["ragas"] = ragas_from_rows(rows)
     out["examples"] = [{k: x[k] for k in ("question", "answer", "correct", "expected")} for x in rows[:6]]
     return out
 
@@ -191,15 +209,27 @@ class _null:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--price", type=int, default=18)
-    ap.add_argument("--oop", type=int, default=12)
-    ap.add_argument("--doc", type=int, default=10)
-    ap.add_argument("--sleep", type=float, default=float(os.environ.get("HPF_EVAL_SLEEP", "6")))
+    # Sized to fit Groq's free daily token limit for one model (about 6K tokens per question).
+    ap.add_argument("--price", type=int, default=10)
+    ap.add_argument("--oop", type=int, default=8)
+    ap.add_argument("--doc", type=int, default=8)
+    ap.add_argument("--sleep", type=float, default=float(os.environ.get("HPF_EVAL_SLEEP", "3")))
+    ap.add_argument("--tpm", type=float, default=float(os.environ.get("HPF_EVAL_TPM", "7000")),
+                    help="tokens per minute to stay under")
     ap.add_argument("--no-mcp", dest="mcp", action="store_false")
     ap.add_argument("--no-ragas", dest="ragas", action="store_false")
+    ap.add_argument("--ragas-only", action="store_true",
+                    help="re-score the saved answers in agent_rows.jsonl with RAGAS, without asking the agent again")
     args = ap.parse_args()
     if not provider():
         print("No LLM key set (GROQ_API_KEY or GOOGLE_API_KEY); skipping the agent evaluation.")
+        return 0
+    if args.ragas_only:
+        rows = [json.loads(line) for line in (RESULTS / "agent_rows.jsonl").read_text().splitlines() if line.strip()]
+        out = json.loads((RESULTS / "agent.json").read_text())
+        out["ragas"] = ragas_from_rows(rows)
+        print(json.dumps(out["ragas"]))
+        write("agent.json", out)
         return 0
     t0 = time.time()
     out = asyncio.run(main_async(args))

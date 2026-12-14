@@ -7,8 +7,11 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
-DAILY_LIMIT = int(os.environ.get("HPF_DAILY_LIMIT", "200"))
-PER_CLIENT_LIMIT = int(os.environ.get("HPF_PER_CLIENT_LIMIT", "25"))
+# Groq's free tier allows about 200K tokens a day per model and an agent answer uses about 6K, so
+# 30 questions a day stays inside it with room for retries. Past the limit, the app answers with the
+# rule-based lookup instead.
+DAILY_LIMIT = int(os.environ.get("HPF_DAILY_LIMIT", "30"))
+PER_CLIENT_LIMIT = int(os.environ.get("HPF_PER_CLIENT_LIMIT", "8"))
 STATE = Path(os.environ.get("HPF_LIMIT_FILE", "/tmp/hpf_usage.json"))
 
 LIMIT_MESSAGE = ("The free AI quota for today is used up, so the chat assistant is resting until midnight UTC. "

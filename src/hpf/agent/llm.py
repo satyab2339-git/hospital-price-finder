@@ -19,24 +19,24 @@ def provider() -> str | None:
     return None
 
 
-def model_name() -> str | None:
+def model_name(model: str | None = None) -> str | None:
     p = provider()
     if p == "groq":
-        return os.environ.get("HPF_GROQ_MODEL", "openai/gpt-oss-120b")
+        return model or os.environ.get("HPF_GROQ_MODEL", "openai/gpt-oss-120b")
     if p == "gemini":
-        return os.environ.get("HPF_GEMINI_MODEL", "gemini-2.5-flash")
+        return model or os.environ.get("HPF_GEMINI_MODEL", "gemini-2.5-flash")
     return None
 
 
-def get_chat_model():
+def get_chat_model(model: str | None = None):
     p = provider()
     if p == "groq":
         from langchain_groq import ChatGroq
-        return ChatGroq(model=model_name(), temperature=0, max_retries=1, timeout=60)
+        return ChatGroq(model=model_name(model), temperature=0, max_retries=1, timeout=60)
     if p == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
         key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
-        return ChatGoogleGenerativeAI(model=model_name(), temperature=0, google_api_key=key, max_retries=1)
+        return ChatGoogleGenerativeAI(model=model_name(None if model and model.startswith("openai/") else model), temperature=0, google_api_key=key, max_retries=1)
     return None
 
 
