@@ -3,6 +3,7 @@ with a bge-reranker cross-encoder. Every stage can be switched off for ablations
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -15,9 +16,13 @@ from .embed import get_embedder, get_reranker
 from .hybrid import BM25Index, rrf, topk
 from .store import make_store
 
-# Tuned on the RAG eval set (see eval/results). Overridable per call.
+# App defaults, chosen on the RAG eval set (see eval/results/RESULTS.md). Overridable per call
+# and by environment variable, so each stage can be switched on or off for ablations.
 DEFAULT_K = 4
 DEFAULT_CANDIDATES = 20
+DEFAULT_MODE = os.environ.get("HPF_RETRIEVAL_MODE", "hybrid")
+DEFAULT_RERANK = os.environ.get("HPF_RERANK", "1") != "0"
+BM25_WEIGHT = float(os.environ.get("HPF_BM25_WEIGHT", "1.0"))
 
 
 @dataclass
@@ -49,8 +54,12 @@ class PlanRetriever:
             self._reranker = get_reranker()
         return self._reranker
 
-    def retrieve(self, query: str, plan_id: str | None = None, k: int = DEFAULT_K, mode: str = "hybrid",
-                 rerank: bool = True, candidates: int = DEFAULT_CANDIDATES, timings: dict | None = None) -> list[Hit]:
+    def retrieve(self, query: str, plan_id: str | None = None, k: int = DEFAULT_K, mode: str | None = None,
+                 rerank: bool | None = None, candidates: int = DEFAULT_CANDIDATES, timings: dict | None = None,
+                 bm25_weight: float | None = None) -> list[Hit]:
+        mode = mode or DEFAULT_MODE
+        rerank = DEFAULT_RERANK if rerank is None else rerank
+        bm25_weight = BM25_WEIGHT if bm25_weight is None else bm25_weight
         t0 = time.perf_counter()
         n = max(k, candidates)
         ranks = []
@@ -59,7 +68,8 @@ class PlanRetriever:
         if mode in ("hybrid", "bm25"):
             mask = (self.plan_ids == plan_id) if plan_id else None
             ranks.append(topk(self.bm25.scores(query), n, mask))
-        cand = rrf(ranks)[:n] if len(ranks) > 1 else ranks[0][:n]
+        weights = [1.0, bm25_weight] if mode == "hybrid" else None
+        cand = rrf(ranks, weights=weights)[:n] if len(ranks) > 1 else ranks[0][:n]
         t1 = time.perf_counter()
         if rerank and cand:
             scores = self.reranker.score(query, [self.chunks[i]["text"] for i in cand])

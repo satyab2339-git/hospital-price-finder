@@ -128,7 +128,10 @@ def eval_retrieval(quick: bool = False) -> dict:
     r = get_retriever()
     default_reranker = r.reranker
     names = [n.strip() for n in os.environ.get("HPF_EVAL_RERANKERS", "").split(",") if n.strip()]
-    rerankers = [get_reranker(n) for n in names] if names else [default_reranker]
+    if names == ["none"]:
+        rerankers = []
+    else:
+        rerankers = [get_reranker(n) for n in names] if names else [default_reranker]
     qs = yaml.safe_load((GOLD / "rag_questions.yaml").read_text())["questions"]
     plans = sorted({c["plan_id"] for c in r.chunks})
     cases = []
@@ -147,16 +150,16 @@ def eval_retrieval(quick: bool = False) -> dict:
            "rerankers": [x.name for x in rerankers], "configs": {}, "rerank_candidates_hit@3": {}}
     ranks_store = {}
 
-    def run(name: str, mode: str, rerank: bool, timed: bool) -> None:
+    def run(name: str, mode: str, rerank: bool, timed: bool, w: float = 1.0) -> None:
         ms = []
         if timed:
             for pid, q, _ in timing_cases:
                 with Timer() as t:
-                    r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20)
+                    r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20, bm25_weight=w)
                 ms.append(t.ms)
         t0, ranks = time.time(), []
         for pid, q, rel in cases:
-            hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20)
+            hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20, bm25_weight=w)
             order = [idx[id(h.chunk)] for h in hits]
             ranks.append(next((n + 1 for n, i in enumerate(order) if i in rel), None))
         print(f"{name}: {len(cases)} cases in {time.time() - t0:.1f}s", flush=True)
@@ -168,6 +171,8 @@ def eval_retrieval(quick: bool = False) -> dict:
 
     for mode in ("bm25", "vector", "hybrid"):
         run(mode, mode, False, timed=True)
+    for w in (0.5, 0.25, 0.1):  # weighted RRF: BM25 counts w, vector counts 1
+        run(f"hybrid (BM25 weight {w})", "hybrid", False, timed=False, w=w)
     for rk in rerankers:
         label = "" if len(rerankers) == 1 else f" ({_short(rk.name)})"
         r._reranker = rk
@@ -203,7 +208,7 @@ def eval_plan_terms() -> dict:
     r = get_retriever()
     have = {c["plan_id"] for c in r.chunks}
     out = {}
-    for rerank in (False, True):
+    for mode, rerank in (("hybrid", False), ("hybrid", True), ("vector", False), ("vector", True)):
         fields_ok = fields_n = amounts_ok = amounts_n = pages_ok = 0
         misses = []
         for pid, gp in g["plans"].items():
@@ -211,7 +216,7 @@ def eval_plan_terms() -> dict:
                 continue
             for name, q in (("deductible", "What is the overall deductible?"),
                             ("oop_max", "What is the out-of-pocket limit for this plan?")):
-                hits = r.retrieve(q, plan_id=pid, k=4, rerank=rerank)
+                hits = r.retrieve(q, plan_id=pid, k=4, mode=mode, rerank=rerank)
                 h = next((h for h in hits if h.chunk["kind"] == "question"), hits[0] if hits else None)
                 v = parse_amount_for_individual(h.chunk["fields"].get("answer", h.chunk["text"])) if h else None
                 amounts_n += 1
@@ -219,7 +224,7 @@ def eval_plan_terms() -> dict:
                 if v != gp[name]:
                     misses.append({"plan": pid, "field": name, "expected": gp[name], "got": v})
             for svc, exp in gp["services"].items():
-                t = plan_terms(r, pid, g["service_queries"][svc], rerank=rerank)
+                t = plan_terms(r, pid, g["service_queries"][svc], mode=mode, rerank=rerank)
                 cs = t.cost_share or parse_cost_share("")
                 got = {"copay": cs.copay, "coinsurance": cs.coinsurance, "deductible_applies": cs.deductible_applies}
                 for k in ("copay", "coinsurance", "deductible_applies"):
@@ -232,7 +237,7 @@ def eval_plan_terms() -> dict:
                         misses.append({"plan": pid, "service": svc, "field": k, "expected": exp.get(k), "got": got[k],
                                        "row": t.service})
                 pages_ok += bool(t.service_cite) and t.service_cite.endswith(f"page {exp['page']}")
-        out["rerank" if rerank else "no_rerank"] = {
+        out[f"{mode}+rerank" if rerank else mode] = {
             "deductible_oop_accuracy": round(amounts_ok / max(amounts_n, 1), 3),
             "cost_share_field_accuracy": round(fields_ok / max(fields_n, 1), 3),
             "citation_page_accuracy": round(pages_ok / max(sum(len(p["services"]) for k, p in g["plans"].items()

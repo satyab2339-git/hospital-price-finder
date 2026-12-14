@@ -48,7 +48,7 @@ def main() -> int:
                    ", ".join(f"{k} candidates: {pct(v)}" for k, v in pool.items()), ""]
         t = o["plan_terms"]
         md += ["## Plan-term extraction vs. values read by hand from the PDFs", "",
-               table(["Reranker", "Deductible / OOP max", "Copay, coinsurance, deductible rule", "Cited page correct"],
+               table(["Retrieval", "Deductible / OOP max", "Copay, coinsurance, deductible rule", "Cited page correct"],
                      [[k, pct(v["deductible_oop_accuracy"]), pct(v["cost_share_field_accuracy"]),
                        pct(v["citation_page_accuracy"])] for k, v in t.items()]), ""]
         e = o["estimates"]
