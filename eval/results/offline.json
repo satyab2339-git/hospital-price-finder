@@ -1,28 +1,28 @@
 {
-  "embedder": "hash-384",
-  "reranker": "token-overlap",
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "section_runtime_s": {
-    "prices": 2.8,
-    "codes": 0.0,
-    "retrieval": 0.4,
-    "plan_terms": 0.1,
-    "estimates": 0.7
+    "prices": 10.8,
+    "codes": 11.6,
+    "retrieval": 2458.4,
+    "plan_terms": 111.2,
+    "estimates": 87.0
   },
   "prices": {
     "n": 67,
     "tool_accuracy": 1.0,
-    "baseline_answer_accuracy": 0.866,
-    "baseline_code_mapping_accuracy": 0.851,
+    "baseline_answer_accuracy": 0.91,
+    "baseline_code_mapping_accuracy": 0.836,
     "by_type": {
       "cash_price": {
         "n": 23,
         "tool": 23,
-        "baseline": 19
+        "baseline": 20
       },
       "payer_median": {
         "n": 23,
         "tool": 23,
-        "baseline": 20
+        "baseline": 22
       },
       "cheapest_cash": {
         "n": 21,
@@ -31,15 +31,15 @@
       }
     },
     "tool_latency": {
-      "p50_ms": 14.1,
-      "p95_ms": 25.6,
-      "mean_ms": 17.0,
+      "p50_ms": 13.9,
+      "p95_ms": 24.3,
+      "mean_ms": 16.3,
       "n": 67
     },
     "baseline_latency": {
-      "p50_ms": 15.1,
-      "p95_ms": 25.3,
-      "mean_ms": 17.7,
+      "p50_ms": 42.0,
+      "p95_ms": 54.6,
+      "mean_ms": 139.9,
       "n": 67
     },
     "tool_failures": []
@@ -50,29 +50,29 @@
       "top1": 0.838,
       "top3": 0.938,
       "latency": {
-        "p50_ms": 0.1,
-        "p95_ms": 0.2,
-        "mean_ms": 0.1,
+        "p50_ms": 21.8,
+        "p95_ms": 24.1,
+        "mean_ms": 21.6,
         "n": 80
       }
     },
     "vector": {
-      "top1": 0.688,
-      "top3": 0.887,
+      "top1": 0.912,
+      "top3": 0.988,
       "latency": {
-        "p50_ms": 0.0,
-        "p95_ms": 0.1,
-        "mean_ms": 0.0,
+        "p50_ms": 20.9,
+        "p95_ms": 23.7,
+        "mean_ms": 21.3,
         "n": 80
       }
     },
     "hybrid": {
-      "top1": 0.725,
-      "top3": 0.9,
+      "top1": 0.887,
+      "top3": 0.963,
       "latency": {
-        "p50_ms": 0.1,
-        "p95_ms": 0.2,
-        "mean_ms": 0.1,
+        "p50_ms": 21.9,
+        "p95_ms": 25.5,
+        "mean_ms": 22.0,
         "n": 80
       }
     }
@@ -88,7 +88,8 @@
     ],
     "latency_cases": 20,
     "rerankers": [
-      "token-overlap"
+      "BAAI/bge-reranker-base",
+      "cross-encoder/ms-marco-MiniLM-L-6-v2"
     ],
     "configs": {
       "bm25": {
@@ -98,87 +99,121 @@
         "mrr@10": 0.531,
         "reranker": null,
         "latency": {
-          "p50_ms": 0.3,
-          "p95_ms": 0.7,
-          "mean_ms": 0.3,
-          "n": 20
-        }
-      },
-      "vector": {
-        "hit@1": 0.208,
-        "hit@3": 0.344,
-        "hit@5": 0.427,
-        "mrr@10": 0.309,
-        "reranker": null,
-        "latency": {
-          "p50_ms": 0.1,
-          "p95_ms": 0.1,
-          "mean_ms": 0.1,
-          "n": 20
-        }
-      },
-      "hybrid": {
-        "hit@1": 0.344,
-        "hit@3": 0.49,
-        "hit@5": 0.542,
-        "mrr@10": 0.442,
-        "reranker": null,
-        "latency": {
           "p50_ms": 0.4,
           "p95_ms": 0.6,
           "mean_ms": 0.4,
           "n": 20
         }
       },
-      "hybrid+rerank": {
-        "hit@1": 0.323,
-        "hit@3": 0.375,
-        "hit@5": 0.5,
-        "mrr@10": 0.396,
-        "reranker": "token-overlap",
+      "vector": {
+        "hit@1": 0.792,
+        "hit@3": 0.958,
+        "hit@5": 0.99,
+        "mrr@10": 0.867,
+        "reranker": null,
         "latency": {
-          "p50_ms": 0.6,
-          "p95_ms": 0.8,
-          "mean_ms": 0.6,
+          "p50_ms": 24.6,
+          "p95_ms": 26.1,
+          "mean_ms": 24.4,
           "n": 20
         }
       },
-      "bm25+rerank": {
-        "hit@1": 0.375,
-        "hit@3": 0.427,
-        "hit@5": 0.458,
-        "mrr@10": 0.424,
-        "reranker": "token-overlap",
+      "hybrid": {
+        "hit@1": 0.635,
+        "hit@3": 0.76,
+        "hit@5": 0.833,
+        "mrr@10": 0.721,
+        "reranker": null,
+        "latency": {
+          "p50_ms": 25.5,
+          "p95_ms": 27.0,
+          "mean_ms": 25.0,
+          "n": 20
+        }
+      },
+      "hybrid+rerank (bge-reranker-base)": {
+        "hit@1": 0.635,
+        "hit@3": 0.833,
+        "hit@5": 0.885,
+        "mrr@10": 0.743,
+        "reranker": "BAAI/bge-reranker-base",
+        "latency": {
+          "p50_ms": 7421.7,
+          "p95_ms": 8225.8,
+          "mean_ms": 7434.0,
+          "n": 20
+        }
+      },
+      "bm25+rerank (bge-reranker-base)": {
+        "hit@1": 0.531,
+        "hit@3": 0.75,
+        "hit@5": 0.781,
+        "mrr@10": 0.633,
+        "reranker": "BAAI/bge-reranker-base",
         "latency": null
       },
-      "vector+rerank": {
-        "hit@1": 0.281,
-        "hit@3": 0.417,
-        "hit@5": 0.5,
-        "mrr@10": 0.381,
-        "reranker": "token-overlap",
+      "vector+rerank (bge-reranker-base)": {
+        "hit@1": 0.615,
+        "hit@3": 0.833,
+        "hit@5": 0.875,
+        "mrr@10": 0.732,
+        "reranker": "BAAI/bge-reranker-base",
+        "latency": null
+      },
+      "hybrid+rerank (ms-marco-MiniLM-L-6-v2)": {
+        "hit@1": 0.75,
+        "hit@3": 0.854,
+        "hit@5": 0.927,
+        "mrr@10": 0.819,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        "latency": {
+          "p50_ms": 1020.8,
+          "p95_ms": 1198.0,
+          "mean_ms": 1011.9,
+          "n": 20
+        }
+      },
+      "bm25+rerank (ms-marco-MiniLM-L-6-v2)": {
+        "hit@1": 0.74,
+        "hit@3": 0.74,
+        "hit@5": 0.781,
+        "mrr@10": 0.749,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        "latency": null
+      },
+      "vector+rerank (ms-marco-MiniLM-L-6-v2)": {
+        "hit@1": 0.792,
+        "hit@3": 0.906,
+        "hit@5": 0.927,
+        "mrr@10": 0.852,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
         "latency": null
       }
     },
     "rerank_candidates_hit@3": {
-      "token-overlap": {
-        "10": 0.406,
-        "20": 0.375,
-        "40": 0.375
+      "BAAI/bge-reranker-base": {
+        "10": 0.844,
+        "20": 0.833,
+        "40": 0.76
+      },
+      "cross-encoder/ms-marco-MiniLM-L-6-v2": {
+        "10": 0.917,
+        "20": 0.854,
+        "40": 0.812
       }
     },
-    "best_config": "bm25",
+    "best_config": "vector",
     "topk_sweep": {
-      "1": 0.479,
-      "2": 0.5,
-      "3": 0.542,
-      "4": 0.615,
-      "5": 0.615,
-      "6": 0.635,
-      "7": 0.646,
-      "8": 0.656
+      "1": 0.792,
+      "2": 0.865,
+      "3": 0.958,
+      "4": 0.969,
+      "5": 0.99,
+      "6": 0.99,
+      "7": 0.99,
+      "8": 1.0
     },
-    "chosen_k": 7
+    "chosen_k": 5
   },
   "plan_terms": {
     "no_rerank": {
@@ -192,24 +227,24 @@
           "service": "emergency_room",
           "field": "copay",
           "expected": 250,
-          "got": null,
-          "row": "Emergency medical transportation"
+          "got": 50.0,
+          "row": "Urgent care"
         },
         {
-          "plan": "healthselect_inarea",
-          "service": "specialist",
-          "field": "copay",
-          "expected": 40,
-          "got": 25.0,
-          "row": "Primary care visit to treat an injury or illness"
+          "plan": "trs_ac_2",
+          "service": "emergency_room",
+          "field": "coinsurance",
+          "expected": 0.2,
+          "got": null,
+          "row": "Urgent care"
         },
         {
-          "plan": "healthselect_inarea",
-          "service": "hospital_stay",
-          "field": "copay",
-          "expected": 150,
-          "got": null,
-          "row": "Physician/surgeon fees"
+          "plan": "trs_ac_2",
+          "service": "emergency_room",
+          "field": "deductible_applies",
+          "expected": true,
+          "got": false,
+          "row": "Urgent care"
         }
       ]
     },
@@ -225,11 +260,11 @@
     "estimates": 30,
     "with_result": 25,
     "latency": {
-      "p50_ms": 21.5,
-      "p95_ms": 38.8,
-      "mean_ms": 24.5,
+      "p50_ms": 2869.5,
+      "p95_ms": 3197.5,
+      "mean_ms": 2901.1,
       "n": 30
     }
   },
-  "runtime_s": 4.0
+  "runtime_s": 2679.0
 }

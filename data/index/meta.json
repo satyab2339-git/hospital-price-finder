@@ -1,0 +1,18 @@
+{
+  "embedder": "BAAI/bge-small-en-v1.5",
+  "dim": 384,
+  "chunks": 325,
+  "plans": [
+    "healthselect_inarea",
+    "trs_ac_2",
+    "trs_ac_hd",
+    "trs_ac_primary",
+    "trs_ac_primary_plus"
+  ],
+  "embed_seconds": 26.5,
+  "kinds": {
+    "question": 31,
+    "service": 150,
+    "prose": 144
+  }
+}
