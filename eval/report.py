@@ -38,13 +38,14 @@ def main() -> int:
         r = o["retrieval"]
         md += [f"## Plan-document retrieval ({r['cases']} questions over {len(r['plans'])} plans)", "",
                table(["Config", "Hit@1", "Hit@3", "Hit@5", "MRR@10", "p50 latency"],
-                     [[n, pct(v["hit@1"]), pct(v["hit@3"]), pct(v["hit@5"]), v["mrr@10"], f"{v['latency']['p50_ms']} ms"]
+                     [[n, pct(v["hit@1"]), pct(v["hit@3"]), pct(v["hit@5"]), v["mrr@10"],
+                       f"{v['latency']['p50_ms']} ms" if v.get("latency") else "not timed"]
                       for n, v in r["configs"].items()]), "",
                f"Best config: `{r['best_config']}`. Top-k sweep (hit@k): " +
                ", ".join(f"k={k}: {pct(v)}" for k, v in r["topk_sweep"].items()) + f". Chosen k = {r['chosen_k']}.", ""]
-        if r.get("rerank_candidates_hit@3"):
-            md += ["Reranker candidate pool (hybrid + rerank, hit@3): " +
-                   ", ".join(f"{k} candidates: {pct(v)}" for k, v in r["rerank_candidates_hit@3"].items()), ""]
+        for model, pool in (r.get("rerank_candidates_hit@3") or {}).items():
+            md += [f"Candidate pool for `{model}` (hybrid + rerank, hit@3): " +
+                   ", ".join(f"{k} candidates: {pct(v)}" for k, v in pool.items()), ""]
         t = o["plan_terms"]
         md += ["## Plan-term extraction vs. values read by hand from the PDFs", "",
                table(["Reranker", "Deductible / OOP max", "Copay, coinsurance, deductible rule", "Cited page correct"],

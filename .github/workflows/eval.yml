@@ -8,6 +8,10 @@ on:
         description: "Also run the LLM agent evaluation (needs an LLM key secret)"
         type: boolean
         default: true
+      rerank_model:
+        description: "Reranker the app uses (plan terms, estimates, agent)"
+        type: string
+        default: "BAAI/bge-reranker-base"
 
 permissions:
   contents: write
@@ -19,11 +23,12 @@ concurrency:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       HF_HOME: /home/runner/.cache/huggingface
       PYTHONUNBUFFERED: "1"
-      HPF_EVAL_WATCHDOG: "240"
+      HPF_EVAL_WATCHDOG: "900"
+      HPF_RERANK_MODEL: ${{ github.event.inputs.rerank_model || 'BAAI/bge-reranker-base' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -36,7 +41,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-bge-small-en-v1.5-reranker-base
+          key: hf-bge-small-bge-reranker-base-minilm-l6
       - name: Install
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -50,10 +55,12 @@ jobs:
         timeout-minutes: 10
         run: python eval/run_offline.py --only codes
       - name: "Offline evaluation: plan retrieval (BM25, vector, hybrid, rerank)"
-        timeout-minutes: 40
+        timeout-minutes: 75
+        env:
+          HPF_EVAL_RERANKERS: "BAAI/bge-reranker-base,cross-encoder/ms-marco-MiniLM-L-6-v2"
         run: python eval/run_offline.py --only retrieval
       - name: "Offline evaluation: plan terms and estimates"
-        timeout-minutes: 20
+        timeout-minutes: 50
         run: python eval/run_offline.py --only plan_terms --only estimates
       - name: Agent evaluation (LLM + RAGAS)
         if: github.event.inputs.agent != 'false'

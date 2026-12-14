@@ -1,0 +1,235 @@
+{
+  "embedder": "hash-384",
+  "reranker": "token-overlap",
+  "section_runtime_s": {
+    "prices": 2.8,
+    "codes": 0.0,
+    "retrieval": 0.4,
+    "plan_terms": 0.1,
+    "estimates": 0.7
+  },
+  "prices": {
+    "n": 67,
+    "tool_accuracy": 1.0,
+    "baseline_answer_accuracy": 0.866,
+    "baseline_code_mapping_accuracy": 0.851,
+    "by_type": {
+      "cash_price": {
+        "n": 23,
+        "tool": 23,
+        "baseline": 19
+      },
+      "payer_median": {
+        "n": 23,
+        "tool": 23,
+        "baseline": 20
+      },
+      "cheapest_cash": {
+        "n": 21,
+        "tool": 21,
+        "baseline": 19
+      }
+    },
+    "tool_latency": {
+      "p50_ms": 14.1,
+      "p95_ms": 25.6,
+      "mean_ms": 17.0,
+      "n": 67
+    },
+    "baseline_latency": {
+      "p50_ms": 15.1,
+      "p95_ms": 25.3,
+      "mean_ms": 17.7,
+      "n": 67
+    },
+    "tool_failures": []
+  },
+  "codes": {
+    "n": 80,
+    "bm25": {
+      "top1": 0.838,
+      "top3": 0.938,
+      "latency": {
+        "p50_ms": 0.1,
+        "p95_ms": 0.2,
+        "mean_ms": 0.1,
+        "n": 80
+      }
+    },
+    "vector": {
+      "top1": 0.688,
+      "top3": 0.887,
+      "latency": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.1,
+        "mean_ms": 0.0,
+        "n": 80
+      }
+    },
+    "hybrid": {
+      "top1": 0.725,
+      "top3": 0.9,
+      "latency": {
+        "p50_ms": 0.1,
+        "p95_ms": 0.2,
+        "mean_ms": 0.1,
+        "n": 80
+      }
+    }
+  },
+  "retrieval": {
+    "cases": 96,
+    "plans": [
+      "healthselect_inarea",
+      "trs_ac_2",
+      "trs_ac_hd",
+      "trs_ac_primary",
+      "trs_ac_primary_plus"
+    ],
+    "latency_cases": 20,
+    "rerankers": [
+      "token-overlap"
+    ],
+    "configs": {
+      "bm25": {
+        "hit@1": 0.479,
+        "hit@3": 0.542,
+        "hit@5": 0.615,
+        "mrr@10": 0.531,
+        "reranker": null,
+        "latency": {
+          "p50_ms": 0.3,
+          "p95_ms": 0.7,
+          "mean_ms": 0.3,
+          "n": 20
+        }
+      },
+      "vector": {
+        "hit@1": 0.208,
+        "hit@3": 0.344,
+        "hit@5": 0.427,
+        "mrr@10": 0.309,
+        "reranker": null,
+        "latency": {
+          "p50_ms": 0.1,
+          "p95_ms": 0.1,
+          "mean_ms": 0.1,
+          "n": 20
+        }
+      },
+      "hybrid": {
+        "hit@1": 0.344,
+        "hit@3": 0.49,
+        "hit@5": 0.542,
+        "mrr@10": 0.442,
+        "reranker": null,
+        "latency": {
+          "p50_ms": 0.4,
+          "p95_ms": 0.6,
+          "mean_ms": 0.4,
+          "n": 20
+        }
+      },
+      "hybrid+rerank": {
+        "hit@1": 0.323,
+        "hit@3": 0.375,
+        "hit@5": 0.5,
+        "mrr@10": 0.396,
+        "reranker": "token-overlap",
+        "latency": {
+          "p50_ms": 0.6,
+          "p95_ms": 0.8,
+          "mean_ms": 0.6,
+          "n": 20
+        }
+      },
+      "bm25+rerank": {
+        "hit@1": 0.375,
+        "hit@3": 0.427,
+        "hit@5": 0.458,
+        "mrr@10": 0.424,
+        "reranker": "token-overlap",
+        "latency": null
+      },
+      "vector+rerank": {
+        "hit@1": 0.281,
+        "hit@3": 0.417,
+        "hit@5": 0.5,
+        "mrr@10": 0.381,
+        "reranker": "token-overlap",
+        "latency": null
+      }
+    },
+    "rerank_candidates_hit@3": {
+      "token-overlap": {
+        "10": 0.406,
+        "20": 0.375,
+        "40": 0.375
+      }
+    },
+    "best_config": "bm25",
+    "topk_sweep": {
+      "1": 0.479,
+      "2": 0.5,
+      "3": 0.542,
+      "4": 0.615,
+      "5": 0.615,
+      "6": 0.635,
+      "7": 0.646,
+      "8": 0.656
+    },
+    "chosen_k": 7
+  },
+  "plan_terms": {
+    "no_rerank": {
+      "deductible_oop_accuracy": 1.0,
+      "cost_share_field_accuracy": 0.969,
+      "citation_page_accuracy": 1.0,
+      "fields_checked": 108,
+      "misses": [
+        {
+          "plan": "trs_ac_2",
+          "service": "emergency_room",
+          "field": "copay",
+          "expected": 250,
+          "got": null,
+          "row": "Emergency medical transportation"
+        },
+        {
+          "plan": "healthselect_inarea",
+          "service": "specialist",
+          "field": "copay",
+          "expected": 40,
+          "got": 25.0,
+          "row": "Primary care visit to treat an injury or illness"
+        },
+        {
+          "plan": "healthselect_inarea",
+          "service": "hospital_stay",
+          "field": "copay",
+          "expected": 150,
+          "got": null,
+          "row": "Physician/surgeon fees"
+        }
+      ]
+    },
+    "rerank": {
+      "deductible_oop_accuracy": 1.0,
+      "cost_share_field_accuracy": 1.0,
+      "citation_page_accuracy": 1.0,
+      "fields_checked": 108,
+      "misses": []
+    }
+  },
+  "estimates": {
+    "estimates": 30,
+    "with_result": 25,
+    "latency": {
+      "p50_ms": 21.5,
+      "p95_ms": 38.8,
+      "mean_ms": 24.5,
+      "n": 30
+    }
+  },
+  "runtime_s": 4.0
+}

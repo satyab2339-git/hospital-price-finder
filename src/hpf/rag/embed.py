@@ -61,16 +61,27 @@ class BgeEmbedder:
         return np.asarray(self.model.encode([prefix + text], normalize_embeddings=True)[0], dtype=np.float32)
 
 
+RERANK_MAX_TOKENS = int(os.environ.get("HPF_RERANK_MAX_TOKENS", "320"))
+
+
 class CrossEncoderReranker:
-    def __init__(self, model_name: str = RERANK_MODEL):
+    """Cross-encoder reranker. Pairs are scored in length-sorted batches so short chunks are not
+    padded to the longest one in the batch, which matters on a 2-core CPU."""
+
+    def __init__(self, model_name: str = RERANK_MODEL, max_tokens: int = RERANK_MAX_TOKENS):
         from sentence_transformers import CrossEncoder
-        self.model = CrossEncoder(model_name, device="cpu", max_length=512)
+        self.model = CrossEncoder(model_name, device="cpu", max_length=max_tokens)
         self.name = model_name
 
     def score(self, query: str, docs: list[str]) -> list[float]:
         if not docs:
             return []
-        return [float(s) for s in self.model.predict([(query, d) for d in docs], batch_size=16)]
+        order = sorted(range(len(docs)), key=lambda i: len(docs[i]))
+        scores = self.model.predict([(query, docs[i]) for i in order], batch_size=8, show_progress_bar=False)
+        out = [0.0] * len(docs)
+        for i, s in zip(order, scores):
+            out[i] = float(s)
+        return out
 
 
 class OverlapReranker:
@@ -90,7 +101,7 @@ def get_embedder():
 
 
 @lru_cache
-def get_reranker():
+def get_reranker(model_name: str | None = None):
     if os.environ.get("HPF_EMBEDDER", "bge") == "hash" or os.environ.get("HPF_RERANKER") == "overlap":
         return OverlapReranker()
-    return CrossEncoderReranker()
+    return CrossEncoderReranker(model_name or RERANK_MODEL)

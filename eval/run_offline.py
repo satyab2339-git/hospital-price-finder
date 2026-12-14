@@ -23,7 +23,7 @@ from hpf import config, tools
 from hpf.agent import fallback
 from hpf.codes.search import get_code_search
 from hpf.rag.benefits import parse_amount_for_individual, parse_cost_share, plan_terms
-from hpf.rag.embed import get_embedder
+from hpf.rag.embed import get_embedder, get_reranker
 from hpf.rag.retriever import get_retriever
 
 HOSPITAL_NAMES = {h["id"]: h["name"] for h in config.hospitals()}
@@ -118,9 +118,17 @@ class CachedReranker:
         return [self.cache[(query, d)] for d in docs]
 
 
+def _short(model: str) -> str:
+    return model.split("/")[-1]
+
+
 def eval_retrieval(quick: bool = False) -> dict:
+    """BM25 vs vector vs hybrid, each without and with each reranker in HPF_EVAL_RERANKERS
+    (default: the configured one), plus a top-k sweep and a candidate-pool sweep."""
     r = get_retriever()
-    real_reranker = r.reranker
+    default_reranker = r.reranker
+    names = [n.strip() for n in os.environ.get("HPF_EVAL_RERANKERS", "").split(",") if n.strip()]
+    rerankers = [get_reranker(n) for n in names] if names else [default_reranker]
     qs = yaml.safe_load((GOLD / "rag_questions.yaml").read_text())["questions"]
     plans = sorted({c["plan_id"] for c in r.chunks})
     cases = []
@@ -133,56 +141,63 @@ def eval_retrieval(quick: bool = False) -> dict:
     if quick:
         cases = cases[:30]
     idx = {id(c): i for i, c in enumerate(r.chunks)}
-    configs = [("bm25", False), ("vector", False), ("hybrid", False), ("bm25", True), ("vector", True), ("hybrid", True)]
-    out = {"cases": len(cases), "plans": plans, "configs": {}}
-    # latency: one case per question, real (uncached) models
+    # latency is timed on one case per question with real, uncached models
     timing_cases = list({q: (pid, q, rel) for pid, q, rel in cases}.values())
-    timings = {}
-    for mode, rr in configs:
-        ms = []
-        print(f"timing {mode} rerank={rr}", flush=True)
-        for pid, q, _ in timing_cases:
-            with Timer() as t:
-                r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
-            ms.append(t.ms)
-        timings[f"{mode}{'+rerank' if rr else ''}"] = lat(ms)
-    out["latency_cases"] = len(timing_cases)
-    r._reranker = CachedReranker(real_reranker)
+    out = {"cases": len(cases), "plans": plans, "latency_cases": len(timing_cases),
+           "rerankers": [x.name for x in rerankers], "configs": {}, "rerank_candidates_hit@3": {}}
     ranks_store = {}
-    for mode, rr in configs:
-        ranks = []
-        t_cfg = time.time()
+
+    def run(name: str, mode: str, rerank: bool, timed: bool) -> None:
+        ms = []
+        if timed:
+            for pid, q, _ in timing_cases:
+                with Timer() as t:
+                    r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20)
+                ms.append(t.ms)
+        t0, ranks = time.time(), []
         for pid, q, rel in cases:
-            hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
+            hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rerank, candidates=20)
             order = [idx[id(h.chunk)] for h in hits]
             ranks.append(next((n + 1 for n, i in enumerate(order) if i in rel), None))
-        name = f"{mode}{'+rerank' if rr else ''}"
-        print(f"{name}: {len(cases)} cases in {time.time() - t_cfg:.1f}s", flush=True)
+        print(f"{name}: {len(cases)} cases in {time.time() - t0:.1f}s", flush=True)
         ranks_store[name] = ranks
         out["configs"][name] = {
             **{f"hit@{k}": round(sum(1 for x in ranks if x and x <= k) / len(ranks), 3) for k in (1, 3, 5)},
-            "mrr@10": round(sum(1 / x for x in ranks if x) / len(ranks), 3), "latency": timings[name]}
+            "mrr@10": round(sum(1 / x for x in ranks if x) / len(ranks), 3),
+            "reranker": None, "latency": lat(ms) if ms else None}
+
+    for mode in ("bm25", "vector", "hybrid"):
+        run(mode, mode, False, timed=True)
+    for rk in rerankers:
+        label = "" if len(rerankers) == 1 else f" ({_short(rk.name)})"
+        r._reranker = rk
+        run(f"hybrid+rerank{label}", "hybrid", True, timed=True)  # timed uncached: the app's config
+        r._reranker = CachedReranker(rk)
+        for mode in ("bm25", "vector"):
+            run(f"{mode}+rerank{label}", mode, True, timed=False)
+        for n in out["configs"]:
+            if n.endswith(f"+rerank{label}"):
+                out["configs"][n]["reranker"] = rk.name
+        if not quick:
+            pool = {}
+            for n_c in (10, 20, 40):
+                hits_at3 = 0
+                for pid, q, rel in cases:
+                    hits = r.retrieve(q, plan_id=pid, k=3, mode="hybrid", rerank=True, candidates=n_c)
+                    hits_at3 += any(idx[id(h.chunk)] in rel for h in hits)
+                pool[n_c] = round(hits_at3 / len(cases), 3)
+            out["rerank_candidates_hit@3"][rk.name] = pool
+        print(f"{rk.name}: done", flush=True)
+    r._reranker = default_reranker
     best = max(out["configs"], key=lambda n: (out["configs"][n]["mrr@10"], out["configs"][n]["hit@3"]))
     sweep = {k: round(sum(1 for x in ranks_store[best] if x and x <= k) / len(cases), 3) for k in range(1, 9)}
     top = max(sweep.values())
     out["best_config"] = best
     out["topk_sweep"] = sweep
     out["chosen_k"] = min(k for k, v in sweep.items() if v >= top - 0.02)
-    # candidate pool size for the reranker
-    if not quick:
-        pool = {}
-        for n_c in (10, 20, 40):
-            hits_at3 = 0
-            for pid, q, rel in cases:
-                hits = r.retrieve(q, plan_id=pid, k=3, mode="hybrid", rerank=True, candidates=n_c)
-                hits_at3 += any(idx[id(h.chunk)] in rel for h in hits)
-            pool[n_c] = round(hits_at3 / len(cases), 3)
-        out["rerank_candidates_hit@3"] = pool
-    r._reranker = real_reranker
     return out
 
 
-# ----------------------------------------------------------------------------------- plan terms
 def eval_plan_terms() -> dict:
     g = yaml.safe_load((GOLD / "plan_terms.yaml").read_text())
     r = get_retriever()
