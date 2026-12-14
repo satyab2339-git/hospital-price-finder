@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import faulthandler
 import json
+import os
 import re
 import time
 
@@ -138,6 +140,7 @@ def eval_retrieval(quick: bool = False) -> dict:
     timings = {}
     for mode, rr in configs:
         ms = []
+        print(f"timing {mode} rerank={rr}", flush=True)
         for pid, q, _ in timing_cases:
             with Timer() as t:
                 r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
@@ -148,11 +151,13 @@ def eval_retrieval(quick: bool = False) -> dict:
     ranks_store = {}
     for mode, rr in configs:
         ranks = []
+        t_cfg = time.time()
         for pid, q, rel in cases:
             hits = r.retrieve(q, plan_id=pid, k=10, mode=mode, rerank=rr, candidates=20)
             order = [idx[id(h.chunk)] for h in hits]
             ranks.append(next((n + 1 for n, i in enumerate(order) if i in rel), None))
         name = f"{mode}{'+rerank' if rr else ''}"
+        print(f"{name}: {len(cases)} cases in {time.time() - t_cfg:.1f}s", flush=True)
         ranks_store[name] = ranks
         out["configs"][name] = {
             **{f"hit@{k}": round(sum(1 for x in ranks if x and x <= k) / len(ranks), 3) for k in (1, 3, 5)},
@@ -246,6 +251,8 @@ def main() -> int:
     ap.add_argument("--only", choices=SECTIONS, action="append",
                     help="run only these sections and merge them into an existing offline.json")
     args = ap.parse_args()
+    if os.environ.get("HPF_EVAL_WATCHDOG"):  # print every thread's stack if a section runs long
+        faulthandler.dump_traceback_later(int(os.environ["HPF_EVAL_WATCHDOG"]), repeat=True)
     fns = {"prices": eval_prices, "codes": eval_codes, "retrieval": lambda: eval_retrieval(args.quick),
            "plan_terms": eval_plan_terms, "estimates": eval_estimates}
     path = RESULTS / "offline.json"

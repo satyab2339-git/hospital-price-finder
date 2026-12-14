@@ -23,6 +23,7 @@ jobs:
     env:
       HF_HOME: /home/runner/.cache/huggingface
       PYTHONUNBUFFERED: "1"
+      HPF_EVAL_WATCHDOG: "240"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
