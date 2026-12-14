@@ -2,11 +2,11 @@
   "embedder": "BAAI/bge-small-en-v1.5",
   "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "section_runtime_s": {
-    "prices": 11.3,
-    "codes": 12.1,
-    "retrieval": 12.9,
-    "plan_terms": 213.4,
-    "estimates": 89.0
+    "prices": 12.2,
+    "codes": 18.9,
+    "retrieval": 350.2,
+    "plan_terms": 254.3,
+    "estimates": 20.9
   },
   "prices": {
     "n": 67,
@@ -31,15 +31,15 @@
       }
     },
     "tool_latency": {
-      "p50_ms": 14.7,
-      "p95_ms": 26.0,
-      "mean_ms": 17.4,
+      "p50_ms": 17.1,
+      "p95_ms": 29.2,
+      "mean_ms": 20.1,
       "n": 67
     },
     "baseline_latency": {
-      "p50_ms": 43.3,
-      "p95_ms": 59.7,
-      "mean_ms": 144.9,
+      "p50_ms": 49.5,
+      "p95_ms": 65.9,
+      "mean_ms": 155.6,
       "n": 67
     },
     "tool_failures": []
@@ -50,9 +50,9 @@
       "top1": 0.838,
       "top3": 0.938,
       "latency": {
-        "p50_ms": 22.6,
-        "p95_ms": 26.0,
-        "mean_ms": 23.1,
+        "p50_ms": 25.2,
+        "p95_ms": 27.8,
+        "mean_ms": 24.8,
         "n": 80
       }
     },
@@ -60,9 +60,9 @@
       "top1": 0.912,
       "top3": 0.988,
       "latency": {
-        "p50_ms": 22.7,
-        "p95_ms": 25.5,
-        "mean_ms": 22.7,
+        "p50_ms": 25.0,
+        "p95_ms": 27.4,
+        "mean_ms": 24.6,
         "n": 80
       }
     },
@@ -70,9 +70,39 @@
       "top1": 0.887,
       "top3": 0.963,
       "latency": {
-        "p50_ms": 22.9,
-        "p95_ms": 25.7,
-        "mean_ms": 23.0,
+        "p50_ms": 24.3,
+        "p95_ms": 27.9,
+        "mean_ms": 24.9,
+        "n": 80
+      }
+    },
+    "hybrid (BM25 weight 0.5)": {
+      "top1": 0.9,
+      "top3": 0.963,
+      "latency": {
+        "p50_ms": 25.3,
+        "p95_ms": 27.8,
+        "mean_ms": 25.0,
+        "n": 80
+      }
+    },
+    "hybrid (BM25 weight 0.25)": {
+      "top1": 0.9,
+      "top3": 0.975,
+      "latency": {
+        "p50_ms": 25.4,
+        "p95_ms": 27.9,
+        "mean_ms": 25.0,
+        "n": 80
+      }
+    },
+    "app": {
+      "top1": 0.887,
+      "top3": 0.963,
+      "latency": {
+        "p50_ms": 25.1,
+        "p95_ms": 27.8,
+        "mean_ms": 25.1,
         "n": 80
       }
     }
@@ -87,7 +117,9 @@
       "trs_ac_primary_plus"
     ],
     "latency_cases": 20,
-    "rerankers": [],
+    "rerankers": [
+      "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    ],
     "configs": {
       "bm25": {
         "hit@1": 0.479,
@@ -96,7 +128,7 @@
         "mrr@10": 0.531,
         "reranker": null,
         "latency": {
-          "p50_ms": 0.4,
+          "p50_ms": 0.5,
           "p95_ms": 0.6,
           "mean_ms": 0.4,
           "n": 20
@@ -109,9 +141,9 @@
         "mrr@10": 0.867,
         "reranker": null,
         "latency": {
-          "p50_ms": 25.1,
-          "p95_ms": 26.9,
-          "mean_ms": 25.0,
+          "p50_ms": 28.2,
+          "p95_ms": 30.4,
+          "mean_ms": 28.0,
           "n": 20
         }
       },
@@ -122,9 +154,9 @@
         "mrr@10": 0.721,
         "reranker": null,
         "latency": {
-          "p50_ms": 25.1,
-          "p95_ms": 26.7,
-          "mean_ms": 24.6,
+          "p50_ms": 28.6,
+          "p95_ms": 31.1,
+          "mean_ms": 28.0,
           "n": 20
         }
       },
@@ -151,9 +183,44 @@
         "mrr@10": 0.795,
         "reranker": null,
         "latency": null
+      },
+      "hybrid+rerank": {
+        "hit@1": 0.75,
+        "hit@3": 0.854,
+        "hit@5": 0.927,
+        "mrr@10": 0.819,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        "latency": {
+          "p50_ms": 1156.5,
+          "p95_ms": 1389.3,
+          "mean_ms": 1169.1,
+          "n": 20
+        }
+      },
+      "bm25+rerank": {
+        "hit@1": 0.74,
+        "hit@3": 0.74,
+        "hit@5": 0.781,
+        "mrr@10": 0.749,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        "latency": null
+      },
+      "vector+rerank": {
+        "hit@1": 0.792,
+        "hit@3": 0.906,
+        "hit@5": 0.927,
+        "mrr@10": 0.852,
+        "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+        "latency": null
       }
     },
-    "rerank_candidates_hit@3": {},
+    "rerank_candidates_hit@3": {
+      "cross-encoder/ms-marco-MiniLM-L-6-v2": {
+        "10": 0.917,
+        "20": 0.854,
+        "40": 0.812
+      }
+    },
     "best_config": "vector",
     "topk_sweep": {
       "1": 0.792,
@@ -168,6 +235,13 @@
     "chosen_k": 5
   },
   "plan_terms": {
+    "app": {
+      "deductible_oop_accuracy": 1.0,
+      "cost_share_field_accuracy": 1.0,
+      "citation_page_accuracy": 1.0,
+      "fields_checked": 108,
+      "misses": []
+    },
     "hybrid": {
       "deductible_oop_accuracy": 1.0,
       "cost_share_field_accuracy": 0.969,
@@ -299,11 +373,11 @@
     "estimates": 30,
     "with_result": 25,
     "latency": {
-      "p50_ms": 2928.6,
-      "p95_ms": 3257.6,
-      "mean_ms": 2967.6,
+      "p50_ms": 703.6,
+      "p95_ms": 968.7,
+      "mean_ms": 697.3,
       "n": 30
     }
   },
-  "runtime_s": 338.7
+  "runtime_s": 656.5
 }
