@@ -36,8 +36,16 @@ class Timer:
         self.ms = (time.perf_counter() - self.t) * 1000
 
 
+_DASHES = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-"})
+
+
+def plain_text(text: str) -> str:
+    """Fold the typographic spaces and dashes some models emit (e.g. 'UT\\u202fSouthwestern') to ASCII."""
+    return re.sub(r"\s+", " ", (text or "").translate(_DASHES))
+
+
 def amounts_in(text: str) -> list[float]:
-    return [float(m.replace(",", "")) for m in re.findall(r"\$\s?([0-9][0-9,]*(?:\.\d{1,2})?)", text or "")]
+    return [float(m.replace(",", "")) for m in re.findall(r"\$\s?([0-9][0-9,]*(?:\.\d{1,2})?)", plain_text(text))]
 
 
 def mentions_amount(text: str, value: float, tol: float = 0.01) -> bool:

@@ -64,11 +64,16 @@ def main() -> int:
                     pct(a["baseline_accuracy"]["out_of_pocket"])],
                    ["Answers with a citation", pct(a["citation_rate"]), None],
                    ["Guardrail rewrote an answer", pct(a["guardrail_retry_rate"]), None],
+                   ["Hit the tool-call budget", pct(a.get("tool_budget_hit_rate")), None],
+                   ["Questions that errored", len(a.get("errors", [])), None],
                    ["Latency p50 / p95", f"{a['latency']['p50_ms'] / 1000:.1f} / {a['latency']['p95_ms'] / 1000:.1f} s", None],
                    ["LLM calls per question", a["avg_llm_calls"], None],
                    ["Tokens per question (in / out)", f"{a['avg_tokens']['input']} / {a['avg_tokens']['output']}", None],
                    ["Cost per question", "$0 (free tier); paid-tier equivalent $" +
                     str(a["cost_per_question_usd"]["paid_tier_equivalent"]), None]]), ""]
+        if a.get("stopped_early"):
+            md += [f"The run stopped after {a['questions']} of {a.get('questions_planned', '?')} questions "
+                   "(free-tier limit); rerun with resume to finish.", ""]
         if a.get("ragas") and "error" not in a["ragas"]:
             md += ["RAGAS (" + str(a["ragas"].get("n")) + " plan answers): " +
                    ", ".join(f"{k} {v}" for k, v in a["ragas"].items() if k != "n"), ""]

@@ -14,6 +14,7 @@ from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import StructuredTool
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
@@ -29,6 +30,8 @@ rules) and the plan's Summary of Benefits and Coverage.
 Rules:
 - Always use tools. Never state a price, rate, deductible, copay or coinsurance that did not come from a tool result.
 - Map the procedure to a billing code with search_procedure_codes first (unless the user gave a code).
+  Use the top match unless the user asked for something more specific (for example "with contrast"),
+  and say which code you used.
 - For "what does X cost": call get_hospital_prices (pass the insurer as `payer` if the user named one).
 - If the user selected a plan or asks what they would pay: call estimate_out_of_pocket for the hospital(s) in question.
   Use the hospital ids from list_hospitals.
@@ -36,8 +39,16 @@ Rules:
   e.g. "(source: parkland_standardcharges.csv, data row 1234)" or "(TRS-ActiveCare HD SBC, page 2)".
 - Do not give medical advice (whether someone needs care, which treatment, medications). Say that a doctor should decide.
 - Say that prices are the hospital's facility charge and that doctor fees may be billed separately.
+- Make as few tool calls as you need; once you have the figures, answer.
 - Be brief: a short sentence with the answer first, then a compact list. Use dollars with two decimals or whole dollars.
 {plan_line}"""
+
+# Tool rounds the model may take for one question before it must answer from what it has.
+MAX_TOOL_ROUNDS = int(os.environ.get("HPF_MAX_TOOL_ROUNDS", "5"))
+RECURSION_LIMIT = 4 * MAX_TOOL_ROUNDS + 8
+RETRY_PREFIX = "[Guardrail] "
+ANSWER_NOW = ("[Guardrail] You have used the tool budget for this question. Answer now from the tool results "
+              "above, with citations. If something is missing, say so.")
 
 
 class State(TypedDict, total=False):
@@ -64,6 +75,17 @@ def _tool_payloads(messages: list[BaseMessage]) -> list[Any]:
             except Exception:
                 out.append(c)
     return out
+
+
+def _tool_rounds(messages: list[BaseMessage]) -> int:
+    """Tool-calling turns since the user's question (a guardrail retry does not reset the count)."""
+    n = 0
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage) and not str(m.content).startswith(RETRY_PREFIX):
+            break
+        if isinstance(m, AIMessage) and m.tool_calls:
+            n += 1
+    return n
 
 
 def build_graph(lc_tools: list, llm=None):
@@ -93,6 +115,14 @@ def build_graph(lc_tools: list, llm=None):
             if p:
                 plan_line = f"\nThe user selected the plan '{p['name']}' (plan_id: {p['id']}, insurer: {p['payer']})."
         sys_msg = SystemMessage(content=SYSTEM.format(plan_line=plan_line))
+        if _tool_rounds(state["messages"]) >= MAX_TOOL_ROUNDS:
+            resp = llm.invoke([sys_msg] + state["messages"] + [HumanMessage(content=ANSWER_NOW)])
+            text = resp.content if isinstance(resp.content, str) else ""
+            if getattr(resp, "tool_calls", None) or not text.strip():  # still no answer: list the verified figures
+                text = text.strip() or ("Here is what I found:\n" + _fallback_summary(_tool_payloads(state["messages"])))
+                resp = AIMessage(content=text, id=resp.id, usage_metadata=getattr(resp, "usage_metadata", None))
+            g = dict(state.get("guard", {}), tool_budget_hit=True)
+            return {"messages": [resp], "guard": g}
         resp = bound.invoke([sys_msg] + state["messages"])
         return {"messages": [resp]}
 
@@ -210,7 +240,7 @@ class Agent:
         self.graph = build_graph(lc_tools or direct_tools(), llm=llm)
 
     def _cfg(self, session_id: str | None):
-        cfg: dict = {"recursion_limit": 14}
+        cfg: dict = {"recursion_limit": RECURSION_LIMIT}
         cbs = langfuse_callbacks()
         if cbs:
             cfg["callbacks"] = cbs
@@ -220,16 +250,32 @@ class Agent:
     def ask(self, question: str, plan_id: str | None = None, history: list[BaseMessage] | None = None,
             session_id: str | None = None) -> dict:
         t0 = time.perf_counter()
-        state = self.graph.invoke({"messages": (history or []) + [HumanMessage(content=question)],
-                                   "plan_id": plan_id}, self._cfg(session_id))
+        try:
+            state = self.graph.invoke({"messages": (history or []) + [HumanMessage(content=question)],
+                                       "plan_id": plan_id}, self._cfg(session_id))
+        except GraphRecursionError:
+            return self._loop_result(question, plan_id, t0)
         return self._result(state, t0)
 
     async def aask(self, question: str, plan_id: str | None = None, history: list[BaseMessage] | None = None,
                    session_id: str | None = None) -> dict:
         t0 = time.perf_counter()
-        state = await self.graph.ainvoke({"messages": (history or []) + [HumanMessage(content=question)],
-                                          "plan_id": plan_id}, self._cfg(session_id))
+        try:
+            state = await self.graph.ainvoke({"messages": (history or []) + [HumanMessage(content=question)],
+                                              "plan_id": plan_id}, self._cfg(session_id))
+        except GraphRecursionError:
+            return self._loop_result(question, plan_id, t0)
         return self._result(state, t0)
+
+    @staticmethod
+    def _loop_result(question: str, plan_id: str | None, t0: float) -> dict:
+        """Last resort if the graph still loops: answer with the rule-based pipeline."""
+        from . import fallback
+        b = fallback.answer(question, plan_id=plan_id)
+        return {"answer": b["answer"], "citations": b.get("citations", []), "guard": {"recursion_fallback": True},
+                "usage": {"llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "tools_called": [],
+                          "model": model_name()},
+                "latency_s": round(time.perf_counter() - t0, 2), "tool_results": b.get("tool_results", [])}
 
     @staticmethod
     def _result(state: dict, t0: float) -> dict:

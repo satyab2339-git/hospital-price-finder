@@ -20,7 +20,7 @@ import time
 import duckdb
 import yaml
 
-from common import GOLD, RESULTS, lat, mentions_amount, write
+from common import GOLD, RESULTS, lat, mentions_amount, plain_text, write
 from hpf import config, tools
 from hpf.agent import fallback
 from hpf.agent.graph import Agent, direct_tools, mcp_tools_session
@@ -34,7 +34,7 @@ PHRASES = {"73721": "a knee MRI", "70450": "a CT scan of the head", "45378": "a 
 
 
 def first_hospital(text: str) -> str | None:
-    tl = text.lower()
+    tl = plain_text(text).lower()
     pos = {hid: min((tl.find(a) for a in al if a in tl), default=10**9) for hid, al in ALIASES.items()}
     hid, p = min(pos.items(), key=lambda x: x[1])
     return hid if p < 10**9 else None
@@ -130,17 +130,27 @@ def run_ragas(samples: list[dict]) -> dict:
 
 def ragas_from_rows(rows: list[dict]) -> dict:
     return run_ragas([{"user_input": x["question"], "response": x["answer"], "retrieved_contexts": x["contexts"]}
-                      for x in rows if x["kind"] in ("doc", "oop")])
+                      for x in rows if x["kind"] in ("doc", "oop") and x["answer"]])
 
 
 async def main_async(args) -> dict:
     qs = build_questions(args.price, args.oop, args.doc)
+    rows_path = RESULTS / "agent_rows.jsonl"
     rows, stopped = [], None
+    if args.resume and rows_path.exists():  # carry on from an earlier run that ran out of free quota
+        rows = [json.loads(line) for line in rows_path.read_text().splitlines() if line.strip()]
+        done = {(x["question"], x["plan_id"]) for x in rows}
+        qs = [q for q in qs if (q["question"], q["plan_id"]) not in done]
+        print(f"resuming: {len(rows)} answered, {len(qs)} to go", flush=True)
+    else:
+        RESULTS.mkdir(parents=True, exist_ok=True)
+        rows_path.write_text("")
     async with (await mcp_tools_session()) if args.mcp else _null() as mcp_tools:
         agent = Agent(mcp_tools or direct_tools())
         for i, q in enumerate(qs):
             if stopped:
                 break
+            err = None
             for attempt in range(3):
                 try:
                     r = await agent.aask(q["question"], plan_id=q["plan_id"], session_id=f"eval-{i}")
@@ -149,50 +159,73 @@ async def main_async(args) -> dict:
                     if is_quota_error(e) and attempt < 2:
                         await asyncio.sleep(30 * (attempt + 1))
                         continue
-                    stopped = f"{type(e).__name__}: {str(e)[:200]}"
+                    if is_quota_error(e):  # out of free quota: stop and keep what we have
+                        stopped = f"{type(e).__name__}: {str(e)[:200]}"
+                    else:  # any other failure counts against the agent and the run goes on
+                        err = f"{type(e).__name__}: {str(e)[:200]}"
                     r = None
                     break
-            if r is None:
+            if r is None and stopped:
                 break
             b = fallback.answer(q["question"], plan_id=q["plan_id"])
+            if r is None:
+                rows.append({**q, "answer": "", "correct": False if q["expected"] is not None else None,
+                             "baseline_correct": score(q, b["answer"]), "cited": False,
+                             "retried": False, "error": True, "latency_s": 0.0, "llm_calls": 0, "tools": [],
+                             "in_tokens": 0, "out_tokens": 0, "paid_cost_usd": None, "contexts": [],
+                             "error_msg": err})
+                _append(rows_path, rows[-1])
+                continue
             u = r["usage"]
             rows.append({**q, "answer": r["answer"], "correct": score(q, r["answer"]),
                          "baseline_correct": score(q, b["answer"]),
                          "cited": bool(re.search(r"data row \d+|page \d+", r["answer"], re.I)),
                          "retried": bool(r["guard"].get("ungrounded")) or "couldn't verify" in r["answer"],
+                         "tool_budget_hit": bool(r["guard"].get("tool_budget_hit")),
+                         "rule_fallback": bool(r["guard"].get("recursion_fallback")), "error": False,
                          "latency_s": r["latency_s"], "llm_calls": u["llm_calls"], "tools": u["tools_called"],
                          "in_tokens": u["input_tokens"], "out_tokens": u["output_tokens"],
                          "paid_cost_usd": paid_cost_usd(model_name(), u["input_tokens"], u["output_tokens"]),
                          "contexts": contexts(r["tool_results"])})
+            _append(rows_path, rows[-1])
             print(f"[{i + 1}/{len(qs)}] {q['kind']:5} correct={rows[-1]['correct']} {r['latency_s']}s "
                   f"{u['input_tokens'] + u['output_tokens']} tokens", flush=True)
             # stay under the free tier's tokens-per-minute limit
             budget_s = (u["input_tokens"] + u["output_tokens"]) / args.tpm * 60
             await asyncio.sleep(max(args.sleep, budget_s - r["latency_s"]))
 
+    return summarize(rows, stopped, args)
+
+
+def _append(path, row: dict) -> None:
+    with open(path, "a") as fh:  # written as we go, so a stopped run keeps its answers
+        fh.write(json.dumps(row, default=str) + "\n")
+
+
+def summarize(rows: list[dict], stopped: str | None, args) -> dict:
     def acc(kind, key):
         xs = [x[key] for x in rows if x["kind"] == kind and x[key] is not None]
         return round(sum(xs) / len(xs), 3) if xs else None
 
-    priced = [x for x in rows if x["paid_cost_usd"] is not None]
+    ok = [x for x in rows if not x.get("error")]
+    priced = [x for x in ok if x["paid_cost_usd"] is not None]
     out = {"provider": provider(), "model": model_name(), "tools_via": "mcp" if args.mcp else "direct",
-           "questions": len(rows), "stopped_early": stopped,
+           "questions": len(rows), "questions_planned": args.price + args.oop + args.doc, "stopped_early": stopped,
+           "errors": [{"question": x["question"], "error": x.get("error_msg")} for x in rows if x.get("error")],
+           "tool_budget_hit_rate": round(sum(x.get("tool_budget_hit", False) for x in ok) / max(len(ok), 1), 3),
+           "rule_fallback_count": sum(x.get("rule_fallback", False) for x in ok),
            "accuracy": {"price": acc("price", "correct"), "out_of_pocket": acc("oop", "correct")},
            "baseline_accuracy": {"price": acc("price", "baseline_correct"),
                                  "out_of_pocket": acc("oop", "baseline_correct")},
            "citation_rate": round(sum(x["cited"] for x in rows) / max(len(rows), 1), 3),
            "guardrail_retry_rate": round(sum(x["retried"] for x in rows) / max(len(rows), 1), 3),
-           "latency": lat([x["latency_s"] * 1000 for x in rows]),
-           "avg_llm_calls": round(sum(x["llm_calls"] for x in rows) / max(len(rows), 1), 2),
-           "avg_tokens": {"input": round(sum(x["in_tokens"] for x in rows) / max(len(rows), 1)),
-                          "output": round(sum(x["out_tokens"] for x in rows) / max(len(rows), 1))},
+           "latency": lat([x["latency_s"] * 1000 for x in ok]),
+           "avg_llm_calls": round(sum(x["llm_calls"] for x in ok) / max(len(ok), 1), 2),
+           "avg_tokens": {"input": round(sum(x["in_tokens"] for x in ok) / max(len(ok), 1)),
+                          "output": round(sum(x["out_tokens"] for x in ok) / max(len(ok), 1))},
            "cost_per_question_usd": {"free_tier": 0.0,
                                      "paid_tier_equivalent": round(sum(x["paid_cost_usd"] for x in priced) /
                                                                    len(priced), 5) if priced else None}}
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    with open(RESULTS / "agent_rows.jsonl", "w") as fh:  # lets RAGAS be re-run without asking the LLM again
-        for x in rows:
-            fh.write(json.dumps(x, default=str) + "\n")
     if args.ragas:
         out["ragas"] = ragas_from_rows(rows)
     out["examples"] = [{k: x[k] for k in ("question", "answer", "correct", "expected")} for x in rows[:6]]
@@ -217,6 +250,8 @@ def main() -> int:
     ap.add_argument("--tpm", type=float, default=float(os.environ.get("HPF_EVAL_TPM", "7000")),
                     help="tokens per minute to stay under")
     ap.add_argument("--no-mcp", dest="mcp", action="store_false")
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the answers in agent_rows.jsonl and ask only the questions not yet answered")
     ap.add_argument("--no-ragas", dest="ragas", action="store_false")
     ap.add_argument("--ragas-only", action="store_true",
                     help="re-score the saved answers in agent_rows.jsonl with RAGAS, without asking the agent again")

@@ -4,10 +4,18 @@ name: index and eval
 on:
   workflow_dispatch:
     inputs:
+      offline:
+        description: "Run the offline evaluation (prices, code search, retrieval, plan terms)"
+        type: boolean
+        default: true
       agent:
         description: "Also run the LLM agent evaluation (needs an LLM key secret)"
         type: boolean
         default: true
+      agent_resume:
+        description: "Keep earlier agent answers and ask only the questions not yet answered (after a free-quota stop)"
+        type: boolean
+        default: false
       rerank_model:
         description: "Reranker the app uses (plan terms, estimates, agent)"
         type: string
@@ -53,17 +61,21 @@ jobs:
       - name: Build plan index (bge-small-en-v1.5)
         run: python scripts/build_index.py
       - name: "Offline evaluation: prices vs SQL"
+        if: github.event.inputs.offline != 'false'
         timeout-minutes: 10
         run: python eval/run_offline.py --only prices
       - name: "Offline evaluation: code search"
+        if: github.event.inputs.offline != 'false'
         timeout-minutes: 10
         run: python eval/run_offline.py --only codes
       - name: "Offline evaluation: plan retrieval (BM25, vector, hybrid, rerank)"
+        if: github.event.inputs.offline != 'false'
         timeout-minutes: 75
         env:
           HPF_EVAL_RERANKERS: ${{ github.event.inputs.rerankers || 'BAAI/bge-reranker-base,cross-encoder/ms-marco-MiniLM-L-6-v2' }}
         run: python eval/run_offline.py --only retrieval
       - name: "Offline evaluation: plan terms and estimates"
+        if: github.event.inputs.offline != 'false'
         timeout-minutes: 50
         run: python eval/run_offline.py --only plan_terms --only estimates
       - name: Agent evaluation (LLM + RAGAS)
@@ -75,9 +87,12 @@ jobs:
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
           LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
           LANGFUSE_HOST: ${{ secrets.LANGFUSE_HOST }}
-        run: python eval/run_agent.py
-      - run: python eval/report.py
+        run: python eval/run_agent.py ${{ github.event.inputs.agent_resume == 'true' && '--resume' || '' }}
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: python eval/report.py
       - name: Commit index and results
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

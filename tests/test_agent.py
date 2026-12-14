@@ -58,3 +58,17 @@ def test_medical_only_question_short_circuits():
     llm = Scripted(replies=[AIMessage(content="should not be called")])
     r = Agent([StructuredTool.from_function(get_hospital_prices)], llm=llm).ask("Do I need knee surgery?")
     assert "medical advice" in r["answer"] and llm.i == 0
+
+
+def test_tool_loop_is_capped_and_answered():
+    from hpf.agent.graph import MAX_TOOL_ROUNDS
+    llm = Scripted(replies=[_call() for _ in range(MAX_TOOL_ROUNDS)] + [AIMessage(content="Cash price is $1,463.40 (t.csv, data row 7).")])
+    r = Agent([StructuredTool.from_function(get_hospital_prices)], llm=llm).ask("knee mri price?")
+    assert r["guard"]["tool_budget_hit"] and r["answer"].startswith("Cash price is $1,463.40")
+    assert r["usage"]["tools_called"].count("get_hospital_prices") == MAX_TOOL_ROUNDS
+
+
+def test_model_that_never_stops_calling_tools_still_gets_an_answer():
+    llm = Scripted(replies=[_call() for _ in range(12)])  # every reply is a tool call
+    r = Agent([StructuredTool.from_function(get_hospital_prices)], llm=llm).ask("knee mri price?")
+    assert "$1,463.40" in r["answer"] and "data row 7" in r["answer"]
