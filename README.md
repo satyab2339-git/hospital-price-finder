@@ -5,9 +5,10 @@ the insurer's negotiated rate, and an out-of-pocket estimate from your plan's Su
 with every number traced to a file row or a document page.
 
 The project joins a **structured data side** (multi-GB federal price-transparency files streamed into
-a normalized price table) with a **RAG side** (plan documents chunked, embedded and searched with hybrid
-retrieval and a cross-encoder reranker). A **LangGraph agent** connects the two, and its tools are
-served over **MCP**. Everything runs on free tiers.
+a normalized price table) with a **RAG side** (plan documents chunked by their own structure, embedded,
+and searched with a retrieval setup chosen by ablation: BM25, vector and hybrid search, two
+cross-encoder rerankers). A **LangGraph agent** connects the two, and its tools are served over
+**MCP**. Everything runs on free tiers.
 
 <!-- RESULTS:START -->
 <!-- RESULTS:END -->
@@ -32,10 +33,10 @@ flowchart LR
     G --> IG[Input guard:<br/>PII, injection, medical advice]
     G <--> MCP[MCP server<br/>6 tools]
     G --> OG[Output guard:<br/>every $ grounded and cited]
-    MCP --> T1[search_procedure_codes<br/>BM25 + vector, RRF]
+    MCP --> T1[search_procedure_codes<br/>bge-small vector search]
     MCP --> T2[get_hospital_prices<br/>DuckDB over Parquet]
-    MCP --> T3[search_plan_documents<br/>hybrid + bge-reranker]
-    MCP --> T4[estimate_out_of_pocket<br/>deterministic math]
+    MCP --> T3[search_plan_documents<br/>vector top-5]
+    MCP --> T4[estimate_out_of_pocket<br/>benefit row via MiniLM rerank,<br/>deterministic math]
   end
   D --> T2
   S --> T3
@@ -62,13 +63,24 @@ dollar column. Percent-of-charges rates are converted with the gross charge.
 
 **3. Code search.** People say "knee MRI", files say `73721`. The catalog carries my own plain-language
 names (official CPT descriptors are AMA-copyrighted) plus the descriptions hospitals use in their
-files, searched with BM25 and bge-small vectors fused by reciprocal rank fusion.
+files. A code typed directly ("73721", "DRG 470") is matched exactly; anything else goes to
+bge-small vector search. BM25 and weighted reciprocal rank fusion are implemented and evaluated, and
+vector search alone scored best, so it is the default.
 
 **4. Plan documents (RAG).** Summary of Benefits and Coverage PDFs follow a federal template, and the
 chunker follows that structure. Each "Important Question" becomes a chunk, each row of the "What you
 will pay" table becomes a chunk with its in-network and out-of-network terms, and remaining text
-becomes 120-word windows with a 25-word overlap. Retrieval runs BM25 and vector search (20 candidates
-each), fuses them with RRF, and reranks with `BAAI/bge-reranker-base`.
+becomes 120-word windows with a 25-word overlap.
+
+The retriever supports BM25, vector and hybrid search (weighted RRF), each with an optional
+cross-encoder reranker, and the defaults come from the ablation in [Results](#results):
+
+- Open questions about a plan use vector search with k = 5 (the top-k sweep's knee).
+- The benefit-table lookup behind cost estimates reranks 10 vector candidates with
+  `cross-encoder/ms-marco-MiniLM-L-6-v2`. The table has look-alike rows (emergency room and urgent
+  care), and the reranker is what picks the right one.
+- `BAAI/bge-reranker-base` was evaluated too. It was no more accurate here and about 7 times slower on
+  a 2-core CPU, which is what a free Hugging Face Space provides.
 
 **5. Out-of-pocket estimate.** The language model never does money math. The estimator takes the
 insurer's negotiated rate from the hospital file, reads the deductible, out-of-pocket limit, copay and
@@ -83,8 +95,8 @@ appears in a tool result (within rounding) and that prices carry a citation. An 
 one rewrite; if it is still ungrounded, it is replaced by the verified figures only. The tools are
 served by an MCP server (`python -m hpf.mcp_server`), so the same tools work in any MCP client.
 
-**7. Free-tier safety.** A daily question limit (200 a day, 25 per visitor by default) keeps the demo
-within the free LLM quota. When the limit is reached, or the provider returns a quota error, the app
+**7. Free-tier safety.** Groq's free tier allows about 200K tokens a day per model, and an agent
+answer uses about 6K, so the demo allows 30 AI answers a day and 8 per visitor by default. When the limit is reached, or the provider returns a quota error, the app
 says so in plain words and answers with the rule-based lookup, which needs no LLM.
 
 ## Data
@@ -144,7 +156,7 @@ PYTHONPATH=src python -m hpf.mcp_server
 - `data refresh` workflow: monthly re-download and parse, committed back to `data/`.
 - `index and eval` workflow: builds the bge index and runs the evaluation below on a CPU runner.
 
-## Evaluation
+## Evaluation method
 
 The evaluation sets are in `eval/gold/`:
 
@@ -157,8 +169,8 @@ The evaluation sets are in `eval/gold/`:
 - `plan_terms.yaml`: deductibles, out-of-pocket limits and 35 service cost-shares, read by hand from
   the PDFs.
 
-`eval/run_offline.py` scores prices, code search, retrieval (BM25, vector and hybrid, each with and
-without the reranker, plus a top-k sweep) and plan-term extraction. `eval/run_agent.py` runs the LLM
+`eval/run_offline.py` scores prices, code search, retrieval (BM25, vector and weighted hybrid, each
+with and without two rerankers, plus top-k and candidate-pool sweeps) and plan-term extraction. `eval/run_agent.py` runs the LLM
 agent over MCP against the rule-based baseline and scores plan answers with RAGAS. Full numbers are
 in [eval/results/RESULTS.md](eval/results/RESULTS.md).
 
@@ -167,6 +179,10 @@ in [eval/results/RESULTS.md](eval/results/RESULTS.md).
 - SQL-checked gold answers that regenerate with each data refresh.
 - A rule-based baseline that is also the no-LLM fallback, so the demo keeps working when the free quota runs out.
 - An output guard that checks every dollar figure against tool results, with one retry.
+- A retrieval ablation (BM25, vector, weighted hybrid, two rerankers, candidate-pool and top-k sweeps)
+  that sets the app's defaults, including per-tool settings.
+- Token-aware pacing in the agent evaluation, and a second free model as the RAGAS judge, so the whole
+  evaluation fits in one day's free quota.
 - Facility-line pricing and an outlier floor for non-dollar values in dollar columns.
 - A Docker smoke test and a real pgvector test in CI.
 
