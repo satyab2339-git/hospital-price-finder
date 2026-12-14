@@ -58,17 +58,21 @@ Candidate pool for `cross-encoder/ms-marco-MiniLM-L-6-v2` (hybrid + rerank, hit@
 
 Out-of-pocket estimate latency: p50 409.4 ms, p95 557.7 ms (25 of 30 hospital and plan pairs had a negotiated rate).
 
-## LLM agent (openai/gpt-oss-120b, tools over MCP, 11 questions)
+## LLM agent (openai/gpt-oss-120b, tools over MCP, 18 questions)
 
 | Metric | LLM agent | Rule-based baseline |
 |---|---|---|
-| Price answers correct | 70.0% | 70.0% |
-| Out-of-pocket answers correct | 100.0% | 100.0% |
-| Answers with a citation | 100.0% | – |
+| Price answers correct | 80.0% | 70.0% |
+| Out-of-pocket answers correct | 75.0% | 100.0% |
+| Answers with a citation | 94.4% | – |
 | Guardrail rewrote an answer | 0.0% | – |
-| Latency p50 / p95 | 2.0 / 9.8 s | – |
-| LLM calls per question | 3.82 | – |
-| Tokens per question (in / out) | 4860 / 445 | – |
-| Cost per question | $0 (free tier); paid-tier equivalent $0.00192 | – |
+| Hit the tool-call budget | 11.8% | – |
+| Questions that errored | 1 | – |
+| Latency p50 / p95 | 3.1 / 25.1 s | – |
+| LLM calls per question | 4.35 | – |
+| Tokens per question (in / out) | 6508 / 677 | – |
+| Cost per question | $0 (free tier); paid-tier equivalent $0.00263 | – |
 
-RAGAS (1 plan answers): faithfulness nan, answer_relevancy 0.74, llm_context_precision_without_reference 1.0
+The run stopped after 18 of 26 questions (free-tier limit); rerun with resume to finish.
+
+RAGAS (7 plan answers): faithfulness 0.048, answer_relevancy 0.847, llm_context_precision_without_reference 1.0
