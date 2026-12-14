@@ -79,17 +79,19 @@ def eval_codes() -> dict:
     rows = list(csv.DictReader(open(GOLD / "code_queries.csv")))
     cs = get_code_search()
     out = {"n": len(rows)}
-    for mode in ("bm25", "vector", "hybrid"):
+    for name, mode, w in (("bm25", "bm25", 1.0), ("vector", "vector", 1.0), ("hybrid", "hybrid", 1.0),
+                          ("hybrid (BM25 weight 0.5)", "hybrid", 0.5), ("hybrid (BM25 weight 0.25)", "hybrid", 0.25),
+                          ("app", None, None)):
         top1 = top3 = 0
         ms = []
         for r in rows:
             ok = set(r["acceptable_codes"].split("|"))
             with Timer() as t:
-                got = [m["code"] for m in cs.search(r["query"], k=3, mode=mode)]
+                got = [m["code"] for m in cs.search(r["query"], k=3, mode=mode, bm25_weight=w)]
             ms.append(t.ms)
             top1 += bool(got) and got[0] in ok
             top3 += bool(ok & set(got))
-        out[mode] = {"top1": round(top1 / len(rows), 3), "top3": round(top3 / len(rows), 3), "latency": lat(ms)}
+        out[name] = {"top1": round(top1 / len(rows), 3), "top3": round(top3 / len(rows), 3), "latency": lat(ms)}
     return out
 
 
@@ -208,7 +210,10 @@ def eval_plan_terms() -> dict:
     r = get_retriever()
     have = {c["plan_id"] for c in r.chunks}
     out = {}
-    for mode, rerank in (("hybrid", False), ("hybrid", True), ("vector", False), ("vector", True)):
+    configs = [("app", {}), ("hybrid", {"mode": "hybrid", "rerank": False}),
+               ("hybrid+rerank", {"mode": "hybrid", "rerank": True}), ("vector", {"mode": "vector", "rerank": False}),
+               ("vector+rerank", {"mode": "vector", "rerank": True})]
+    for label, kw in configs:
         fields_ok = fields_n = amounts_ok = amounts_n = pages_ok = 0
         misses = []
         for pid, gp in g["plans"].items():
@@ -216,7 +221,7 @@ def eval_plan_terms() -> dict:
                 continue
             for name, q in (("deductible", "What is the overall deductible?"),
                             ("oop_max", "What is the out-of-pocket limit for this plan?")):
-                hits = r.retrieve(q, plan_id=pid, k=4, mode=mode, rerank=rerank)
+                hits = r.retrieve(q, plan_id=pid, k=4, **kw)
                 h = next((h for h in hits if h.chunk["kind"] == "question"), hits[0] if hits else None)
                 v = parse_amount_for_individual(h.chunk["fields"].get("answer", h.chunk["text"])) if h else None
                 amounts_n += 1
@@ -224,7 +229,7 @@ def eval_plan_terms() -> dict:
                 if v != gp[name]:
                     misses.append({"plan": pid, "field": name, "expected": gp[name], "got": v})
             for svc, exp in gp["services"].items():
-                t = plan_terms(r, pid, g["service_queries"][svc], mode=mode, rerank=rerank)
+                t = plan_terms(r, pid, g["service_queries"][svc], **kw)
                 cs = t.cost_share or parse_cost_share("")
                 got = {"copay": cs.copay, "coinsurance": cs.coinsurance, "deductible_applies": cs.deductible_applies}
                 for k in ("copay", "coinsurance", "deductible_applies"):
@@ -237,7 +242,7 @@ def eval_plan_terms() -> dict:
                         misses.append({"plan": pid, "service": svc, "field": k, "expected": exp.get(k), "got": got[k],
                                        "row": t.service})
                 pages_ok += bool(t.service_cite) and t.service_cite.endswith(f"page {exp['page']}")
-        out[f"{mode}+rerank" if rerank else mode] = {
+        out[label] = {
             "deductible_oop_accuracy": round(amounts_ok / max(amounts_n, 1), 3),
             "cost_share_field_accuracy": round(fields_ok / max(fields_n, 1), 3),
             "citation_page_accuracy": round(pages_ok / max(sum(len(p["services"]) for k, p in g["plans"].items()

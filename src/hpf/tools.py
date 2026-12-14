@@ -63,8 +63,8 @@ def get_hospital_prices(code: str, payer: str | None = None, hospitals: list[str
             "note": None if out else "No prices found for this code at the selected hospitals."}
 
 
-def search_plan_documents(plan_id: str, question: str, k: int = 4) -> dict:
-    """Search a plan's Summary of Benefits and Coverage (hybrid search + rerank). Returns passages with page numbers."""
+def search_plan_documents(plan_id: str, question: str, k: int = 5) -> dict:
+    """Search a plan's Summary of Benefits and Coverage. Returns passages with page numbers."""
     hits = get_retriever().retrieve(question, plan_id=plan_id, k=k)
     return {"plan_id": plan_id, "question": question,
             "passages": [{"text": h.chunk["text"], "page": h.chunk["page"], "section": h.chunk["section"],

@@ -11,7 +11,7 @@ on:
       rerank_model:
         description: "Reranker the app uses (plan terms, estimates, agent)"
         type: string
-        default: "BAAI/bge-reranker-base"
+        default: "cross-encoder/ms-marco-MiniLM-L-6-v2"
       rerankers:
         description: "Rerankers to compare in the retrieval evaluation (comma separated, or none)"
         type: string
@@ -32,7 +32,7 @@ jobs:
       HF_HOME: /home/runner/.cache/huggingface
       PYTHONUNBUFFERED: "1"
       HPF_EVAL_WATCHDOG: "900"
-      HPF_RERANK_MODEL: ${{ github.event.inputs.rerank_model || 'BAAI/bge-reranker-base' }}
+      HPF_RERANK_MODEL: ${{ github.event.inputs.rerank_model || 'cross-encoder/ms-marco-MiniLM-L-6-v2' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

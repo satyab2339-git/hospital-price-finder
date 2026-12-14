@@ -6,6 +6,7 @@ CPT descriptors are copyrighted, so they are not shipped.)
 """
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter
 from functools import lru_cache
@@ -18,6 +19,11 @@ from ..rag.hybrid import BM25Index, rrf, topk
 
 CODE_RE = re.compile(r"\b(\d{4}[0-9A-Z]|[A-V]\d{4})\b")
 DRG_RE = re.compile(r"\b(?:ms-?)?drg\s*#?\s*(\d{1,3})\b", re.I)
+
+
+# Chosen on eval/gold/code_queries.csv (see eval/results/RESULTS.md); overridable for ablations.
+CODE_SEARCH_MODE = os.environ.get("HPF_CODE_SEARCH_MODE", "hybrid")
+CODE_BM25_WEIGHT = float(os.environ.get("HPF_CODE_BM25_WEIGHT", "1.0"))
 
 
 class CodeSearch:
@@ -41,7 +47,9 @@ class CodeSearch:
         return {"code": it["code"], "code_type": it["code_type"], "name": it["plain_name"],
                 "category": it["category"], "score": round(float(score), 4), "method": method}
 
-    def search(self, query: str, k: int = 5, mode: str = "hybrid") -> list[dict]:
+    def search(self, query: str, k: int = 5, mode: str | None = None, bm25_weight: float | None = None) -> list[dict]:
+        mode = mode or CODE_SEARCH_MODE
+        bm25_weight = CODE_BM25_WEIGHT if bm25_weight is None else bm25_weight
         # 1) explicit code in the question wins
         m = DRG_RE.search(query)
         if m and ("MS-DRG", m.group(1).lstrip("0")) in config.catalog_codes():
@@ -55,7 +63,7 @@ class CodeSearch:
         bm = self.bm25.scores(query)
         if mode == "bm25":
             return [self._result(i, bm[i], "bm25") for i in topk(bm, k)]
-        fused = rrf([topk(vec, 30), topk(bm, 30)])[:k]
+        fused = rrf([topk(vec, 30), topk(bm, 30)], weights=[1.0, bm25_weight])[:k]
         return [self._result(i, vec[i], "hybrid") for i in fused]
 
 

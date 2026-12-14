@@ -12,7 +12,7 @@ RUN pip install torch --index-url https://download.pytorch.org/whl/cpu && pip in
 
 # Download the embedding and reranking models at build time so startup is fast and offline.
 RUN python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; \
-SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('BAAI/bge-reranker-base')"
+SentenceTransformer('BAAI/bge-small-en-v1.5'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"
 
 COPY config ./config
 COPY src ./src

@@ -1,5 +1,7 @@
-"""Hybrid retrieval over plan documents: BM25 + vector top-k, fused with RRF, then reranked
-with a bge-reranker cross-encoder. Every stage can be switched off for ablations."""
+"""Retrieval over plan documents: BM25 and vector top-k, fused with weighted RRF, then optionally
+reranked with a cross-encoder. Every stage can be switched on or off, and the app's defaults are the
+ones the evaluation supports (eval/results/RESULTS.md): vector search with k=5 for open questions,
+and vector search plus reranking for the benefit-table lookup behind cost estimates."""
 from __future__ import annotations
 
 import json
@@ -18,10 +20,10 @@ from .store import make_store
 
 # App defaults, chosen on the RAG eval set (see eval/results/RESULTS.md). Overridable per call
 # and by environment variable, so each stage can be switched on or off for ablations.
-DEFAULT_K = 4
+DEFAULT_K = 5
 DEFAULT_CANDIDATES = 20
-DEFAULT_MODE = os.environ.get("HPF_RETRIEVAL_MODE", "hybrid")
-DEFAULT_RERANK = os.environ.get("HPF_RERANK", "1") != "0"
+DEFAULT_MODE = os.environ.get("HPF_RETRIEVAL_MODE", "vector")
+DEFAULT_RERANK = os.environ.get("HPF_RERANK", "0") == "1"
 BM25_WEIGHT = float(os.environ.get("HPF_BM25_WEIGHT", "1.0"))
 
 

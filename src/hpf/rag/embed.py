@@ -1,7 +1,8 @@
 """Embedding and reranking models.
 
-Production: BAAI/bge-small-en-v1.5 (384-d) for embeddings and BAAI/bge-reranker-base as a
-cross-encoder reranker, both free and CPU-friendly. Tests and offline runs set
+Production: BAAI/bge-small-en-v1.5 (384-d) for embeddings and cross-encoder/ms-marco-MiniLM-L-6-v2
+as the reranker. BAAI/bge-reranker-base was evaluated too: it scored no better on this corpus and took
+about 7 s per query on a 2-core CPU, against about 1 s for MiniLM (eval/results/RESULTS.md). Tests and offline runs set
 HPF_EMBEDDER=hash to use a deterministic hashing embedder with no downloads.
 """
 from __future__ import annotations
@@ -14,7 +15,7 @@ from functools import lru_cache
 import numpy as np
 
 EMBED_MODEL = os.environ.get("HPF_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
-RERANK_MODEL = os.environ.get("HPF_RERANK_MODEL", "BAAI/bge-reranker-base")
+RERANK_MODEL = os.environ.get("HPF_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 _TOKEN = re.compile(r"[a-z0-9]+")
 

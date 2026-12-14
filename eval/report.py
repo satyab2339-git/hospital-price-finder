@@ -34,7 +34,7 @@ def main() -> int:
         md += ["## Code search (plain words to CPT / HCPCS / DRG)", "",
                table(["Method", "Top-1", "Top-3", "p50 latency"],
                      [[m, pct(c[m]["top1"]), pct(c[m]["top3"]), f"{c[m]['latency']['p50_ms']} ms"]
-                      for m in ("bm25", "vector", "hybrid")]), ""]
+                      for m in c if m != "n"]), ""]
         r = o["retrieval"]
         md += [f"## Plan-document retrieval ({r['cases']} questions over {len(r['plans'])} plans)", "",
                table(["Config", "Hit@1", "Hit@3", "Hit@5", "MRR@10", "p50 latency"],
