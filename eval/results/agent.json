@@ -1,0 +1,77 @@
+{
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "tools_via": "mcp",
+  "questions": 11,
+  "stopped_early": "GraphRecursionError: Recursion limit of 14 reached without hitting a stop condition. You can increase the limit by setting the `recursion_limit` config key.\nFor troubleshooting, visit: https://docs.langchain.com/oss/pytho",
+  "accuracy": {
+    "price": 0.7,
+    "out_of_pocket": 1.0
+  },
+  "baseline_accuracy": {
+    "price": 0.7,
+    "out_of_pocket": 1.0
+  },
+  "citation_rate": 1.0,
+  "guardrail_retry_rate": 0.0,
+  "latency": {
+    "p50_ms": 2030.0,
+    "p95_ms": 9780.0,
+    "mean_ms": 2942.7,
+    "n": 11
+  },
+  "avg_llm_calls": 3.82,
+  "avg_tokens": {
+    "input": 4860,
+    "output": 445
+  },
+  "cost_per_question_usd": {
+    "free_tier": 0.0,
+    "paid_tier_equivalent": 0.00192
+  },
+  "ragas": {
+    "n": 1,
+    "faithfulness": NaN,
+    "answer_relevancy": 0.74,
+    "llm_context_precision_without_reference": 1.0
+  },
+  "examples": [
+    {
+      "question": "What is the cash price for a diagnostic colonoscopy at Parkland?",
+      "answer": "The cash price for a diagnostic colonoscopy (CPT\u202f45378) at Parkland Memorial Hospital is **$2,183.56** (source:\u202f756004221_parkland\u2011health_standardcharges.csv, data row\u202f149041).\n\nSources: 756004221_parkland-health_standardcharges.csv_10162026.zip, data row 149041",
+      "correct": true,
+      "expected": 2183.56
+    },
+    {
+      "question": "How much does Cigna pay Texas Health Presbyterian Dallas for a diagnostic colonoscopy?",
+      "answer": "Cigna\u2019s negotiated facility rate for a diagnostic colonoscopy (CPT\u202f45378) at Texas\u202fHealth\u202fPresbyterian Hospital\u202fDallas is about **$2,206** (median of the contract range\u202f$1,749\u202f\u2013\u202f$2,978)\u3010source: 751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv, data row\u202f4268102\u3011.  \n\n- Gross charge: $3,165\u202f|\u202fCash price: $1,899\u202f|\u202fCigna median negotiated: **$2,206** (low $1,749, high $2,978).  \n- This is the hospital\u2019s facility charge; physician fees are billed separately.\n\nSources: 751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv, data row 92999; 751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv, data row 4268102",
+      "correct": true,
+      "expected": 2206.01
+    },
+    {
+      "question": "What is the cash price for a lipid panel at Texas Health Presbyterian Dallas?",
+      "answer": "The cash price for a lipid panel at Texas\u202fHealth\u202fPresbyterian Hospital\u202fDallas is **$391.80** (source: 751047527_texas\u2011health\u2011presbyterian\u2011hospital\u2011dallas_standardcharges.csv, data row\u202f94621).\n\nSources: 751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv, data row 94621",
+      "correct": true,
+      "expected": 391.8
+    },
+    {
+      "question": "What is the cash price for an echocardiogram at Methodist Dallas?",
+      "answer": "The cash price for an echocardiogram (CPT\u202f93306) at Methodist Dallas Medical Center is **$1,538.40** (source: 750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row\u202f1798).\n\nSources: 750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row 1798",
+      "correct": true,
+      "expected": 1538.4
+    },
+    {
+      "question": "How much does UnitedHealthcare pay Methodist Dallas for a brain MRI?",
+      "answer": "UnitedHealthcare\u2019s negotiated facility rate for a brain MRI (CPT\u202f70553) at Methodist Dallas Medical Center is **\u2248\u202f$350.46** (median of the contract range)\u3010750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row\u202f671806\u3011.  \n\n* This is the hospital\u2019s facility charge; physician fees are billed separately.\n\nSources: 750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row 3247; 750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row 671806",
+      "correct": false,
+      "expected": 239.69
+    },
+    {
+      "question": "Which Dallas hospital has the lowest cash price for an abdominal ultrasound?",
+      "answer": "UT\u202fSouthwestern Medical Center (Clements University Hospital) has the lowest cash price for a complete abdominal ultrasound \u2013 **$435.50** (cash price)\u3010753175630_the-university-of-texas-southwestern-medical-center-at-dallas_standardcharges.csv, data row\u202f203\u3011.  \n\n*All listed prices are the hospital\u2019s facility charge; physician fees may be billed separately.*\n\nSources: 753175630_the-university-of-texas-southwestern-medical-center-at-dallas_standardcharges.csv, data row 203; 750800661_MethodistDallasMedicalCenter_standardcharges.zip, data row 3037; 756004221_parkland-health_standardcharges.csv_10162026.zip, data row 354142; 751047527_texas-health-presbyterian-hospital-dallas_standardcharges.csv, data row 96291; 751837454_baylor-university-medical-center_standardcharges.csv, data row 12952; 62-1682198_MEDICAL-CITY-DALLAS_standardcharges.json, data row 123873",
+      "correct": true,
+      "expected": "utsw"
+    }
+  ],
+  "runtime_s": 724.1
+}

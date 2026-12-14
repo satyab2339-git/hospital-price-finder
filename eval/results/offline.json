@@ -2,27 +2,27 @@
   "embedder": "BAAI/bge-small-en-v1.5",
   "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
   "section_runtime_s": {
-    "prices": 12.2,
-    "codes": 18.9,
-    "retrieval": 350.2,
-    "plan_terms": 254.3,
-    "estimates": 20.9
+    "prices": 8.1,
+    "codes": 13.5,
+    "retrieval": 1387.0,
+    "plan_terms": 140.7,
+    "estimates": 12.3
   },
   "prices": {
     "n": 67,
     "tool_accuracy": 1.0,
     "baseline_answer_accuracy": 0.881,
-    "baseline_code_mapping_accuracy": 0.806,
+    "baseline_code_mapping_accuracy": 0.791,
     "by_type": {
       "cash_price": {
         "n": 23,
         "tool": 23,
-        "baseline": 18
+        "baseline": 19
       },
       "payer_median": {
         "n": 23,
         "tool": 23,
-        "baseline": 22
+        "baseline": 21
       },
       "cheapest_cash": {
         "n": 21,
@@ -31,15 +31,15 @@
       }
     },
     "tool_latency": {
-      "p50_ms": 17.1,
-      "p95_ms": 29.2,
-      "mean_ms": 20.1,
+      "p50_ms": 14.0,
+      "p95_ms": 25.1,
+      "mean_ms": 16.9,
       "n": 67
     },
     "baseline_latency": {
-      "p50_ms": 49.5,
-      "p95_ms": 65.9,
-      "mean_ms": 155.6,
+      "p50_ms": 38.2,
+      "p95_ms": 50.5,
+      "mean_ms": 98.6,
       "n": 67
     },
     "tool_failures": []
@@ -50,9 +50,9 @@
       "top1": 0.838,
       "top3": 0.938,
       "latency": {
-        "p50_ms": 25.2,
-        "p95_ms": 27.8,
-        "mean_ms": 24.8,
+        "p50_ms": 20.3,
+        "p95_ms": 22.0,
+        "mean_ms": 20.3,
         "n": 80
       }
     },
@@ -60,9 +60,9 @@
       "top1": 0.912,
       "top3": 0.988,
       "latency": {
-        "p50_ms": 25.0,
-        "p95_ms": 27.4,
-        "mean_ms": 24.6,
+        "p50_ms": 19.8,
+        "p95_ms": 20.9,
+        "mean_ms": 19.7,
         "n": 80
       }
     },
@@ -70,9 +70,9 @@
       "top1": 0.887,
       "top3": 0.963,
       "latency": {
-        "p50_ms": 24.3,
-        "p95_ms": 27.9,
-        "mean_ms": 24.9,
+        "p50_ms": 19.9,
+        "p95_ms": 21.0,
+        "mean_ms": 19.8,
         "n": 80
       }
     },
@@ -80,9 +80,9 @@
       "top1": 0.9,
       "top3": 0.963,
       "latency": {
-        "p50_ms": 25.3,
-        "p95_ms": 27.8,
-        "mean_ms": 25.0,
+        "p50_ms": 19.7,
+        "p95_ms": 20.7,
+        "mean_ms": 19.6,
         "n": 80
       }
     },
@@ -90,19 +90,19 @@
       "top1": 0.9,
       "top3": 0.975,
       "latency": {
-        "p50_ms": 25.4,
-        "p95_ms": 27.9,
-        "mean_ms": 25.0,
+        "p50_ms": 19.9,
+        "p95_ms": 21.7,
+        "mean_ms": 19.9,
         "n": 80
       }
     },
     "app": {
-      "top1": 0.887,
-      "top3": 0.963,
+      "top1": 0.912,
+      "top3": 0.988,
       "latency": {
-        "p50_ms": 25.1,
-        "p95_ms": 27.8,
-        "mean_ms": 25.1,
+        "p50_ms": 19.5,
+        "p95_ms": 20.6,
+        "mean_ms": 19.5,
         "n": 80
       }
     }
@@ -118,6 +118,7 @@
     ],
     "latency_cases": 20,
     "rerankers": [
+      "BAAI/bge-reranker-base",
       "cross-encoder/ms-marco-MiniLM-L-6-v2"
     ],
     "configs": {
@@ -128,9 +129,9 @@
         "mrr@10": 0.531,
         "reranker": null,
         "latency": {
-          "p50_ms": 0.5,
-          "p95_ms": 0.6,
-          "mean_ms": 0.4,
+          "p50_ms": 0.3,
+          "p95_ms": 0.5,
+          "mean_ms": 0.3,
           "n": 20
         }
       },
@@ -141,9 +142,9 @@
         "mrr@10": 0.867,
         "reranker": null,
         "latency": {
-          "p50_ms": 28.2,
-          "p95_ms": 30.4,
-          "mean_ms": 28.0,
+          "p50_ms": 19.8,
+          "p95_ms": 22.0,
+          "mean_ms": 20.3,
           "n": 20
         }
       },
@@ -154,9 +155,9 @@
         "mrr@10": 0.721,
         "reranker": null,
         "latency": {
-          "p50_ms": 28.6,
-          "p95_ms": 31.1,
-          "mean_ms": 28.0,
+          "p50_ms": 20.7,
+          "p95_ms": 22.4,
+          "mean_ms": 21.1,
           "n": 20
         }
       },
@@ -184,20 +185,49 @@
         "reranker": null,
         "latency": null
       },
-      "hybrid+rerank": {
+      "hybrid+rerank (bge-reranker-base)": {
+        "hit@1": 0.635,
+        "hit@3": 0.833,
+        "hit@5": 0.885,
+        "mrr@10": 0.743,
+        "reranker": "BAAI/bge-reranker-base",
+        "latency": {
+          "p50_ms": 4051.1,
+          "p95_ms": 4410.4,
+          "mean_ms": 3996.0,
+          "n": 20
+        }
+      },
+      "bm25+rerank (bge-reranker-base)": {
+        "hit@1": 0.531,
+        "hit@3": 0.75,
+        "hit@5": 0.781,
+        "mrr@10": 0.633,
+        "reranker": "BAAI/bge-reranker-base",
+        "latency": null
+      },
+      "vector+rerank (bge-reranker-base)": {
+        "hit@1": 0.615,
+        "hit@3": 0.833,
+        "hit@5": 0.875,
+        "mrr@10": 0.732,
+        "reranker": "BAAI/bge-reranker-base",
+        "latency": null
+      },
+      "hybrid+rerank (ms-marco-MiniLM-L-6-v2)": {
         "hit@1": 0.75,
         "hit@3": 0.854,
         "hit@5": 0.927,
         "mrr@10": 0.819,
         "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
         "latency": {
-          "p50_ms": 1156.5,
-          "p95_ms": 1389.3,
-          "mean_ms": 1169.1,
+          "p50_ms": 642.9,
+          "p95_ms": 766.9,
+          "mean_ms": 644.8,
           "n": 20
         }
       },
-      "bm25+rerank": {
+      "bm25+rerank (ms-marco-MiniLM-L-6-v2)": {
         "hit@1": 0.74,
         "hit@3": 0.74,
         "hit@5": 0.781,
@@ -205,7 +235,7 @@
         "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
         "latency": null
       },
-      "vector+rerank": {
+      "vector+rerank (ms-marco-MiniLM-L-6-v2)": {
         "hit@1": 0.792,
         "hit@3": 0.906,
         "hit@5": 0.927,
@@ -215,6 +245,11 @@
       }
     },
     "rerank_candidates_hit@3": {
+      "BAAI/bge-reranker-base": {
+        "10": 0.844,
+        "20": 0.833,
+        "40": 0.76
+      },
       "cross-encoder/ms-marco-MiniLM-L-6-v2": {
         "10": 0.917,
         "20": 0.854,
@@ -373,11 +408,11 @@
     "estimates": 30,
     "with_result": 25,
     "latency": {
-      "p50_ms": 703.6,
-      "p95_ms": 968.7,
-      "mean_ms": 697.3,
+      "p50_ms": 409.4,
+      "p95_ms": 557.7,
+      "mean_ms": 408.9,
       "n": 30
     }
   },
-  "runtime_s": 656.5
+  "runtime_s": 1561.6
 }
