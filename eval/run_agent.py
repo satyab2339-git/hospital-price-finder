@@ -80,13 +80,30 @@ def score(q: dict, answer: str) -> bool | None:
 
 
 def contexts(tool_results: list) -> list[str]:
+    """Everything the agent's answer could rest on, as short text, so RAGAS judges faithfulness fairly:
+    plan passages, the price rows and the plan terms used by an estimate."""
     ctx = []
     for t in tool_results:
-        if isinstance(t, dict):
-            for p in t.get("passages", []):
-                ctx.append(f"{p['text']} ({p['citation']})")
-            if t.get("plan_terms", {}).get("service_text"):
-                ctx.append(t["plan_terms"]["service_text"])
+        if not isinstance(t, dict):
+            continue
+        for p in t.get("passages", []):
+            ctx.append(f"{p['text']} ({p['citation']})")
+        for r in t.get("results", [])[:6]:
+            bits = [f"{label} ${r[k]:,.2f}" for k, label in (("cash_price", "cash price"), ("gross_charge", "gross charge"),
+                                                             ("payer_negotiated_median", "negotiated median"))
+                    if r.get(k) is not None]
+            ctx.append(f"{t.get('procedure', '')} (code {t.get('code', '')}) at {r['hospital']}: "
+                       + ", ".join(bits) + f" ({r.get('payer_citation') or r['citation']})")
+        if t.get("estimate"):
+            pt, aa, e = t["plan_terms"], t["allowed_amount"], t["estimate"]
+            ctx.append(f"{t['procedure']} (code {t['code']}) at {aa.get('hospital_name', t['hospital_id'])}: "
+                       f"negotiated rate ${aa['amount']:,.2f} for {t['payer']} ({aa['citation']})")
+            ctx.append(f"{pt['plan_name']}: deductible ${pt['deductible']:,.2f} ({pt['deductible_cite']}); "
+                       f"out-of-pocket maximum ${pt['oop_max']:,.2f} ({pt['oop_cite']})")
+            if pt.get("service_text"):
+                ctx.append(f"{pt['service_text']} ({pt.get('service_cite')})")
+            ctx.append(f"Estimate: patient pays ${e['patient_pays']:,.2f}, plan pays ${e['plan_pays']:,.2f}. "
+                       + " ".join(e.get("steps", [])))
     return ctx
 
 

@@ -33,10 +33,13 @@ Rules:
   Use the top match unless the user asked for something more specific (for example "with contrast"),
   and say which code you used.
 - For "what does X cost": call get_hospital_prices (pass the insurer as `payer` if the user named one).
-- If the user selected a plan or asks what they would pay: call estimate_out_of_pocket for the hospital(s) in question.
-  Use the hospital ids from list_hospitals.
-- Cite every number: hospital file and data row for prices, plan document page for plan terms,
-  e.g. "(source: parkland_standardcharges.csv, data row 1234)" or "(TRS-ActiveCare HD SBC, page 2)".
+- For "what would I pay" with a plan: call estimate_out_of_pocket for the hospital(s) in question. It already
+  returns the negotiated rate and the plan's deductible and cost share, so do not also call get_hospital_prices
+  or search_plan_documents. Lead with its `patient_pays` and show its steps.
+- Use search_plan_documents for coverage questions that are not about a price.
+- Hospital ids (no need to call list_hospitals): {hospital_ids}.
+- Cite every number in this form only: "(source file, data row N)" for prices and "(plan name SBC, page N)" for
+  plan terms, e.g. "(parkland_standardcharges.csv, data row 1234)" or "(TRS-ActiveCare HD SBC, page 2)".
 - Do not give medical advice (whether someone needs care, which treatment, medications). Say that a doctor should decide.
 - Say that prices are the hospital's facility charge and that doctor fees may be billed separately.
 - Make as few tool calls as you need; once you have the figures, answer.
@@ -77,6 +80,9 @@ def _tool_payloads(messages: list[BaseMessage]) -> list[Any]:
     return out
 
 
+_HOSPITAL_IDS = ", ".join(f"{h['id']} = {h['name']}" for h in config.hospitals())
+
+
 def _tool_rounds(messages: list[BaseMessage]) -> int:
     """Tool-calling turns since the user's question (a guardrail retry does not reset the count)."""
     n = 0
@@ -114,9 +120,14 @@ def build_graph(lc_tools: list, llm=None):
             p = next((p for p in config.plans() if p["id"] == state["plan_id"]), None)
             if p:
                 plan_line = f"\nThe user selected the plan '{p['name']}' (plan_id: {p['id']}, insurer: {p['payer']})."
-        sys_msg = SystemMessage(content=SYSTEM.format(plan_line=plan_line))
+        sys_msg = SystemMessage(content=SYSTEM.format(plan_line=plan_line, hospital_ids=_HOSPITAL_IDS))
         if _tool_rounds(state["messages"]) >= MAX_TOOL_ROUNDS:
-            resp = llm.invoke([sys_msg] + state["messages"] + [HumanMessage(content=ANSWER_NOW)])
+            try:
+                resp = llm.invoke([sys_msg] + state["messages"] + [HumanMessage(content=ANSWER_NOW)])
+            except Exception as e:  # e.g. the provider rejects a tool call made without tools bound
+                if "quota" in str(e).lower() or "rate limit" in str(e).lower():
+                    raise
+                resp = AIMessage(content="")
             text = resp.content if isinstance(resp.content, str) else ""
             if getattr(resp, "tool_calls", None) or not text.strip():  # still no answer: list the verified figures
                 text = text.strip() or ("Here is what I found:\n" + _fallback_summary(_tool_payloads(state["messages"])))
