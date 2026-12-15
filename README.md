@@ -11,6 +11,53 @@ cross-encoder rerankers). A **LangGraph agent** connects the two, and its tools 
 **MCP**. Everything runs on free tiers.
 
 <!-- RESULTS:START -->
+## Results
+
+Measured on GitHub-hosted CPU runners with the free models; every figure below comes from
+[eval/results/RESULTS.md](eval/results/RESULTS.md), which the `index and eval` workflow writes.
+
+**Data.** 6 Dallas hospitals, 6.26 GB of price files, 19.0 million records streamed into 140,186
+normalized price rows for 138 common procedures and 129 insurers.
+
+| What was measured | Result |
+|---|---|
+| Price tool vs. SQL gold answers (67 questions) | 100% match, 14 ms p50 |
+| Plain words to billing code, vector search (80 queries) | 91.2% top-1, 98.8% top-3 (BM25: 83.8% / 93.8%) |
+| Plan-document retrieval, vector top-5 (96 questions over 5 plans) | 99.0% hit@5, MRR 0.867, 20 ms p50 |
+| Plan terms read from the PDFs (deductible, out-of-pocket limit, cited page) | 100% |
+| Service cost-share (copay, coinsurance, deductible rule) | 100% with reranking, 90.8% without |
+| Out-of-pocket estimate, end to end | 409 ms p50, 558 ms p95 |
+
+**Retrieval ablation.** On these short, templated documents plain vector search beat hybrid search:
+BM25 reached 61.5% hit@5 and pulled hybrid down to 83.3% (95.8% with the BM25 weight cut to 0.1).
+Reranking did not help open questions on top of vector search, but it fixed the benefit-row lookup
+behind estimates (90.8% to 100% correct cost-share), so only that lookup reranks.
+
+| Reranker on hybrid search | Hit@5 | MRR | Latency p50 |
+|---|---|---|---|
+| None | 83.3% | 0.721 | 21 ms |
+| `BAAI/bge-reranker-base` | 88.5% | 0.743 | 4,051 ms |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | 92.7% | 0.819 | 643 ms |
+
+A smaller candidate pool helped both rerankers (MiniLM hit@3: 91.7% with 10 candidates, 81.2% with 40).
+
+**Agent** (GPT-OSS 120B on Groq's free tier, tools over MCP, 26 questions):
+
+| Metric | LLM agent | Rule-based baseline |
+|---|---|---|
+| Price answers correct (10) | 80% | 70% |
+| Out-of-pocket answers correct (8) | 100% | 100% |
+| Answers with a file-row or page citation | 96.2% | |
+| RAGAS faithfulness / answer relevancy / context precision (16 plan answers) | 0.90 / 0.86 / 1.00 | |
+| Latency p50 / p95 | 2.4 s / 9.4 s | |
+| LLM calls and tokens per question | 2.9 calls, 4,113 in / 465 out | |
+| Cost per question | $0 on the free tier ($0.0017 at paid rates) | |
+
+Both price misses were "brain MRI" questions where the agent chose the with-and-without-contrast code
+(70553) instead of the plain one (70551). The eval run found and fixed three other problems first: a
+tool-calling loop, a referral question refused as medical advice, and the agent picking a hospital
+the user had not named. The 8 plan questions were asked again after those fixes; the other 18 answers
+come from the run before them.
 <!-- RESULTS:END -->
 
 ## Architecture
@@ -79,8 +126,8 @@ cross-encoder reranker, and the defaults come from the ablation in [Results](#re
 - The benefit-table lookup behind cost estimates reranks 10 vector candidates with
   `cross-encoder/ms-marco-MiniLM-L-6-v2`. The table has look-alike rows (emergency room and urgent
   care), and the reranker is what picks the right one.
-- `BAAI/bge-reranker-base` was evaluated too. It was no more accurate here and about 7 times slower on
-  a 2-core CPU, which is what a free Hugging Face Space provides.
+- `BAAI/bge-reranker-base` was evaluated too. It was less accurate here and about 6 times slower on
+  a 2-core CPU (4.1 s against 0.6 s a query), which is what a free Hugging Face Space provides.
 
 **5. Out-of-pocket estimate.** The language model never does money math. The estimator takes the
 insurer's negotiated rate from the hospital file, reads the deductible, out-of-pocket limit, copay and
@@ -96,7 +143,7 @@ one rewrite; if it is still ungrounded, it is replaced by the verified figures o
 served by an MCP server (`python -m hpf.mcp_server`), so the same tools work in any MCP client.
 
 **7. Free-tier safety.** Groq's free tier allows about 200K tokens a day per model, and an agent
-answer uses about 6K, so the demo allows 30 AI answers a day and 8 per visitor by default. When the limit is reached, or the provider returns a quota error, the app
+answer uses about 4.6K, so the demo allows 30 AI answers a day and 8 per visitor by default. When the limit is reached, or the provider returns a quota error, the app
 says so in plain words and answers with the rule-based lookup, which needs no LLM.
 
 ## Data
