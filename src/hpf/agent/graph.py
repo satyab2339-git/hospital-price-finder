@@ -37,6 +37,9 @@ Rules:
   returns the negotiated rate and the plan's deductible and cost share, so do not also call get_hospital_prices
   or search_plan_documents. Lead with its `patient_pays` and show its steps.
 - Use search_plan_documents for coverage questions that are not about a price.
+- If the user asks what something costs them but names no hospital, answer from the plan with
+  search_plan_documents (deductible, copay or coinsurance, with the page) and offer to price it at a hospital.
+  Do not pick a hospital for them.
 - Hospital ids (no need to call list_hospitals): {hospital_ids}.
 - Cite every number in this form only: "(source file, data row N)" for prices and "(plan name SBC, page N)" for
   plan terms, e.g. "(parkland_standardcharges.csv, data row 1234)" or "(TRS-ActiveCare HD SBC, page 2)".
@@ -222,7 +225,7 @@ async def mcp_tools_session():
 
 def usage_from(messages: list[BaseMessage]) -> dict:
     tin = tout = calls = 0
-    tool_names = []
+    tool_names, tool_calls = [], []
     for m in messages:
         if isinstance(m, AIMessage):
             calls += 1
@@ -230,8 +233,9 @@ def usage_from(messages: list[BaseMessage]) -> dict:
             tin += um.get("input_tokens", 0)
             tout += um.get("output_tokens", 0)
             tool_names += [tc["name"] for tc in m.tool_calls]
+            tool_calls += [{"name": tc["name"], "args": tc.get("args", {})} for tc in m.tool_calls]
     return {"llm_calls": calls, "input_tokens": tin, "output_tokens": tout, "tools_called": tool_names,
-            "model": model_name()}
+            "tool_calls": tool_calls, "model": model_name()}
 
 
 def langfuse_callbacks() -> list:

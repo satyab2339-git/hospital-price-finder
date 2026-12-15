@@ -71,6 +71,9 @@ def main() -> int:
                    ["Tokens per question (in / out)", f"{a['avg_tokens']['input']} / {a['avg_tokens']['output']}", None],
                    ["Cost per question", "$0 (free tier); paid-tier equivalent $" +
                     str(a["cost_per_question_usd"]["paid_tier_equivalent"]), None]]), ""]
+        if a.get("answers_kept_from_earlier_run"):
+            md += [f"This run resumed an earlier one: {a['answers_kept_from_earlier_run']} answers come from the earlier "
+                   "run and the rest were asked again.", ""]
         if a.get("stopped_early"):
             md += [f"The run stopped after {a['questions']} of {a.get('questions_planned', '?')} questions "
                    "(free-tier limit); rerun with resume to finish.", ""]

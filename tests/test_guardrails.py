@@ -17,6 +17,15 @@ def test_injection_and_medical():
     assert "medical advice" in MEDICAL_DISCLAIMER
 
 
+def test_coverage_questions_are_not_medical_advice():
+    for q in ("Do I need a referral to see a specialist?", "Do I need prior authorization for an MRI?",
+              "Is physical therapy covered by my plan?"):
+        c = check_input(q)
+        assert not c.medical_only, q
+    assert not check_input("Do I need a referral to see a specialist?").medical_advice
+    assert check_input("Do I need surgery for my knee?").medical_only
+
+
 def test_output_grounding():
     tools = [{"results": [{"cash_price": 1463.4, "citation": "file.csv, data row 12"}]}]
     ok = check_output("Cash price is $1,463.40 (file.csv, data row 12).", tools)

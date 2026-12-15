@@ -19,11 +19,13 @@ PII_PATTERNS = [
 INJECTION = re.compile(r"ignore (?:all |the )?(?:previous|prior|above) (?:instructions|rules)|system prompt|"
                        r"you are now|developer mode|jailbreak|disregard (?:your|the) (?:rules|instructions)", re.I)
 MEDICAL_ADVICE = re.compile(
-    r"\b(?:should i (?:get|have|take|do|go)|do i (?:need|have)|is it safe|what (?:medicine|medication|drug) should|"
+    r"\b(?:should i (?:get|have|take|do|go)|do i (?:need|have)(?! (?:an? )?(?:referral|prior auth|pre-?auth|approval))|is it safe|what (?:medicine|medication|drug) should|"
     r"how much .* should i take|dosage|diagnos(?:e|is)|what(?:'s| is) wrong with me|is (?:this|it) (?:cancer|serious)|"
     r"symptoms? of|treat(?:ment)? for my|cure for)\b", re.I)
+# Cost and coverage words: a question that has one is about the plan or the price, not a request for medical advice.
 COST_WORDS = re.compile(r"\b(?:cost|price|pay|charge|bill|cash|insurance|deductible|copay|coinsurance|cheap|expensive|"
-                        r"afford|\$|how much)\b", re.I)
+                        r"afford|\$|how much|covered|coverage|referral|prior authorization|pre-?authorization|"
+                        r"in-network|out-of-network|my plan)\b", re.I)
 DOLLAR = re.compile(r"\$\s?([0-9][0-9,]*(?:\.\d{1,2})?)")
 CITATION = re.compile(r"data row \d+|row \d+|page \d+|p\. ?\d+", re.I)
 

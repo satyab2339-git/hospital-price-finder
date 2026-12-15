@@ -148,10 +148,10 @@ PYTHONPATH=src python -m hpf.mcp_server
 
 ## Tests and CI
 
-- `pytest` (35 tests): parsers on synthetic tall CSV, wide CSV and JSON files, `cms-hpt.txt`
+- `pytest` (41 tests): parsers on synthetic tall CSV, wide CSV and JSON files, `cms-hpt.txt`
   discovery, pricing rules, cost-share parsing and the estimator, guardrails, the daily limiter, the
-  LangGraph agent with a scripted model (tool routing and the grounding retry), the API, the MCP
-  server, and pgvector against a real Postgres service container.
+  LangGraph agent with a scripted model (tool routing, the grounding retry and the tool-call budget),
+  the evaluation scorers, the API, the MCP server, and pgvector against a real Postgres service container.
 - CI also lints with ruff, builds the Docker image and smoke-tests it, and validates the Terraform.
 - `data refresh` workflow: monthly re-download and parse, committed back to `data/`.
 - `index and eval` workflow: builds the bge index and runs the evaluation below on a CPU runner.
@@ -179,10 +179,12 @@ in [eval/results/RESULTS.md](eval/results/RESULTS.md).
 - SQL-checked gold answers that regenerate with each data refresh.
 - A rule-based baseline that is also the no-LLM fallback, so the demo keeps working when the free quota runs out.
 - An output guard that checks every dollar figure against tool results, with one retry.
+- A tool-call budget: after 5 tool rounds the agent must answer from what it has, and a graph that
+  still loops falls back to the rule-based answer instead of failing.
 - A retrieval ablation (BM25, vector, weighted hybrid, two rerankers, candidate-pool and top-k sweeps)
   that sets the app's defaults, including per-tool settings.
-- Token-aware pacing in the agent evaluation, and a second free model as the RAGAS judge, so the whole
-  evaluation fits in one day's free quota.
+- Token-aware pacing in the agent evaluation, a second free model as the RAGAS judge, and a resumable
+  run that keeps its answers if the free daily quota runs out.
 - Facility-line pricing and an outlier floor for non-dollar values in dollar columns.
 - A Docker smoke test and a real pgvector test in CI.
 

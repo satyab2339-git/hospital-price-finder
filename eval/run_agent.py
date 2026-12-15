@@ -153,11 +153,12 @@ def ragas_from_rows(rows: list[dict]) -> dict:
 async def main_async(args) -> dict:
     qs = build_questions(args.price, args.oop, args.doc)
     rows_path = RESULTS / "agent_rows.jsonl"
-    rows, stopped = [], None
+    rows, stopped, prior = [], None, 0
     if args.resume and rows_path.exists():  # carry on from an earlier run that ran out of free quota
         rows = [json.loads(line) for line in rows_path.read_text().splitlines() if line.strip()]
         done = {(x["question"], x["plan_id"]) for x in rows}
         qs = [q for q in qs if (q["question"], q["plan_id"]) not in done]
+        prior = len(rows)
         print(f"resuming: {len(rows)} answered, {len(qs)} to go", flush=True)
     else:
         RESULTS.mkdir(parents=True, exist_ok=True)
@@ -201,6 +202,7 @@ async def main_async(args) -> dict:
                          "tool_budget_hit": bool(r["guard"].get("tool_budget_hit")),
                          "rule_fallback": bool(r["guard"].get("recursion_fallback")), "error": False,
                          "latency_s": r["latency_s"], "llm_calls": u["llm_calls"], "tools": u["tools_called"],
+                         "tool_calls": u.get("tool_calls", []),
                          "in_tokens": u["input_tokens"], "out_tokens": u["output_tokens"],
                          "paid_cost_usd": paid_cost_usd(model_name(), u["input_tokens"], u["output_tokens"]),
                          "contexts": contexts(r["tool_results"])})
@@ -211,7 +213,10 @@ async def main_async(args) -> dict:
             budget_s = (u["input_tokens"] + u["output_tokens"]) / args.tpm * 60
             await asyncio.sleep(max(args.sleep, budget_s - r["latency_s"]))
 
-    return summarize(rows, stopped, args)
+    out = summarize(rows, stopped, args)
+    if prior:
+        out["answers_kept_from_earlier_run"] = prior
+    return out
 
 
 def _append(path, row: dict) -> None:
