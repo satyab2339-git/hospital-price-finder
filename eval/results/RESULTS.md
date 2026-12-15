@@ -64,13 +64,15 @@ Out-of-pocket estimate latency: p50 409.4 ms, p95 557.7 ms (25 of 30 hospital an
 |---|---|---|
 | Price answers correct | 80.0% | 70.0% |
 | Out-of-pocket answers correct | 100.0% | 100.0% |
-| Answers with a citation | 92.3% | – |
+| Answers with a citation | 96.2% | – |
 | Guardrail rewrote an answer | 0.0% | – |
 | Hit the tool-call budget | 0.0% | – |
 | Questions that errored | 0 | – |
-| Latency p50 / p95 | 2.1 / 7.2 s | – |
-| LLM calls per question | 2.92 | – |
-| Tokens per question (in / out) | 4060 / 496 | – |
+| Latency p50 / p95 | 2.4 / 9.4 s | – |
+| LLM calls per question | 2.88 | – |
+| Tokens per question (in / out) | 4113 / 465 | – |
 | Cost per question | $0 (free tier); paid-tier equivalent $0.00169 | – |
 
-RAGAS (14 plan answers): faithfulness 0.725, answer_relevancy 0.786, llm_context_precision_without_reference 0.92
+This run resumed an earlier one: 18 answers come from the earlier run and the rest were asked again.
+
+RAGAS (16 plan answers): faithfulness 0.9, answer_relevancy 0.855, llm_context_precision_without_reference 1.0
