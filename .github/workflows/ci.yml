@@ -31,13 +31,29 @@ jobs:
       - name: Install (CPU-only torch keeps the install small)
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt -r requirements-ingest.txt pytest ruff
+          pip install -r requirements.txt -r requirements-ingest.txt pytest ruff "streamlit>=1.40"
       - run: ruff check src scripts tests eval
       - name: Tests (offline embedder; pgvector against the service container)
         run: |
           # the pgvector test uses its own table; the app tests keep the in-process store
           DATABASE_URL= pytest -q -m "not pgvector"
           pytest -q -m pgvector
+
+  demo:
+    # Installs demo/requirements.txt with uv on Python 3.12, as Streamlit Community Cloud does, and runs
+    # the demo with the real embedding and reranking models (no LLM key, so the rule-based lookup answers).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the demo's requirements
+        run: |
+          uv venv --python 3.12 .demo-venv
+          VIRTUAL_ENV=.demo-venv uv pip install -r demo/requirements.txt
+          .demo-venv/bin/python -c "import torch; print('torch', torch.__version__)"
+      - name: Run the demo once and report peak memory
+        run: /usr/bin/time -v .demo-venv/bin/python scripts/smoke_demo.py
 
   docker:
     runs-on: ubuntu-latest
