@@ -72,7 +72,7 @@ flowchart LR
     Q --> R[bge-small-en-v1.5<br/>embeddings]
     R --> S[(NumPy store or<br/>Postgres + pgvector)]
   end
-  subgraph App["FastAPI app in Docker (Hugging Face Space)"]
+  subgraph App["FastAPI app in Docker, or the Streamlit demo"]
     UI[Chat UI] --> API[/api/chat/]
     API --> L{Daily limit}
     L -- under --> G[LangGraph agent<br/>Groq GPT-OSS 120B or Gemini]
@@ -127,7 +127,7 @@ cross-encoder reranker, and the defaults come from the ablation in [Results](#re
   `cross-encoder/ms-marco-MiniLM-L-6-v2`. The table has look-alike rows (emergency room and urgent
   care), and the reranker is what picks the right one.
 - `BAAI/bge-reranker-base` was evaluated too. It was less accurate here and about 6 times slower on
-  a 2-core CPU (4.1 s against 0.6 s a query), which is what a free Hugging Face Space provides.
+  a 2-core CPU (4.1 s against 0.6 s a query), the kind of machine free hosting provides.
 
 **5. Out-of-pocket estimate.** The language model never does money math. The estimator takes the
 insurer's negotiated rate from the hospital file, reads the deductible, out-of-pocket limit, copay and
@@ -187,6 +187,19 @@ Optional settings: `GOOGLE_API_KEY` (Gemini instead of Groq), `LANGFUSE_PUBLIC_K
 `LANGFUSE_SECRET_KEY` (tracing), `DATABASE_URL` (Postgres with pgvector, such as a free Supabase
 project, instead of the in-process vector store), `HPF_DAILY_LIMIT`.
 
+### Free public demo
+
+Hugging Face now needs a paid plan to host Docker and Gradio Spaces, so the free demo runs on
+[Streamlit Community Cloud](https://streamlit.io/cloud) from `demo/streamlit_app.py`. It uses the same agent,
+tools, guardrails and daily limit as the FastAPI app, with the tools called in-process. It installs
+`demo/requirements.txt` (CPU-only torch) and peaks at about 0.96 GB of memory with both models loaded,
+as measured by the `demo` CI job. To run it locally:
+
+```bash
+pip install -r demo/requirements.txt
+streamlit run demo/streamlit_app.py
+```
+
 To use the tools from any MCP client:
 
 ```bash
@@ -195,11 +208,12 @@ PYTHONPATH=src python -m hpf.mcp_server
 
 ## Tests and CI
 
-- `pytest` (41 tests): parsers on synthetic tall CSV, wide CSV and JSON files, `cms-hpt.txt`
+- `pytest` (43 tests): parsers on synthetic tall CSV, wide CSV and JSON files, `cms-hpt.txt`
   discovery, pricing rules, cost-share parsing and the estimator, guardrails, the daily limiter, the
   LangGraph agent with a scripted model (tool routing, the grounding retry and the tool-call budget),
-  the evaluation scorers, the API, the MCP server, and pgvector against a real Postgres service container.
-- CI also lints with ruff, builds the Docker image and smoke-tests it, and validates the Terraform.
+  the evaluation scorers, the Streamlit demo, the API, the MCP server, and pgvector against a real Postgres service container.
+- CI also lints with ruff, builds the Docker image and smoke-tests it, installs and runs the Streamlit
+  demo with the real models, and validates the Terraform.
 - `data refresh` workflow: monthly re-download and parse, committed back to `data/`.
 - `index and eval` workflow: builds the bge index and runs the evaluation below on a CPU runner.
 
@@ -243,7 +257,7 @@ in [eval/results/RESULTS.md](eval/results/RESULTS.md).
 - Some hospitals publish no gross charge or cash price for some codes, so those fields stay empty.
 - Plan terms come from the two-tier SBC layout. Three-tier layouts (such as UT SELECT) and per-day
   copay maximums are not modeled, and HealthSelect's separate coinsurance limit is not applied.
-- The daily limit is stored on the container's disk, so it resets if the Space restarts.
+- The daily limit is stored on the app's local disk, so it resets if the app restarts.
 
 ## Repository layout
 
@@ -257,6 +271,7 @@ src/hpf/codes     plain words to billing codes
 src/hpf/rag       chunking, embeddings, hybrid retrieval, reranking, plan terms, estimator
 src/hpf/agent     LangGraph graph, guardrails, daily limit, rule-based fallback
 src/hpf/api       FastAPI app and chat UI
+demo/             Streamlit demo for Streamlit Community Cloud
 src/hpf/mcp_server.py
 eval/             gold sets, evaluation scripts, results
 infra/terraform   AWS reference stack (App Runner, RDS with pgvector, S3); validated in CI, never applied

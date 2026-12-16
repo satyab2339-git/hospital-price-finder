@@ -1,5 +1,6 @@
 name: deploy to Hugging Face Space
 # Manual only. Pushes this repo to a Hugging Face Space (Docker SDK, free CPU tier).
+# Docker Spaces need a paid Hugging Face plan (PRO) since mid-2026; the free demo runs on Streamlit Community Cloud instead.
 # Needs: secret HF_TOKEN (write token) and repository variable HF_SPACE (e.g. "user/dallas-price-finder").
 # LLM and Langfuse keys are set as Space secrets in the Space settings, not here.
 on:
