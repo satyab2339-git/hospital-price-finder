@@ -178,9 +178,9 @@ async def main_async(args) -> dict:
                         await asyncio.sleep(30 * (attempt + 1))
                         continue
                     if is_quota_error(e):  # out of free quota: stop and keep what we have
-                        stopped = f"{type(e).__name__}: {str(e)[:200]}"
+                        stopped = _clean_error(e)
                     else:  # any other failure counts against the agent and the run goes on
-                        err = f"{type(e).__name__}: {str(e)[:200]}"
+                        err = _clean_error(e)
                     r = None
                     break
             if r is None and stopped:
@@ -217,6 +217,11 @@ async def main_async(args) -> dict:
     if prior:
         out["answers_kept_from_earlier_run"] = prior
     return out
+
+
+def _clean_error(e: Exception) -> str:
+    """Short error text for the results, without account identifiers the provider puts in messages."""
+    return re.sub(r"\borg_[A-Za-z0-9]+", "org_[redacted]", _clean_error(e))
 
 
 def _append(path, row: dict) -> None:
