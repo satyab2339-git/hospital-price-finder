@@ -221,7 +221,7 @@ async def main_async(args) -> dict:
 
 def _clean_error(e: Exception) -> str:
     """Short error text for the results, without account identifiers the provider puts in messages."""
-    return re.sub(r"\borg_[A-Za-z0-9]+", "org_[redacted]", _clean_error(e))
+    return re.sub(r"\borg_[A-Za-z0-9]+", "org_[redacted]", f"{type(e).__name__}: {str(e)[:200]}")
 
 
 def _append(path, row: dict) -> None:
